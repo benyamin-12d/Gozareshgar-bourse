@@ -1,9 +1,12 @@
 import { extractDailyVolumes } from '../../domain/normalize.js';
 import { rankVolumeHistoryDates } from '../../domain/volumeHistory.js';
 import { formatNumber } from '../../utils/format.js';
+import { createJobRunner } from '../jobRunner.js';
+import { VOLUME_JOB } from '../jobConfig.js';
 
 export function createVolumeService(deps) {
   const {
+    store,
     state,
     api,
     runPool,
@@ -16,45 +19,79 @@ export function createVolumeService(deps) {
     toPersianErrorMessage,
   } = deps;
 
-  const VOLUME_HISTORY_KEEP_DAYS = 120;
-  const VOLUME_RETRY_COOLDOWN_MS = 15 * 60 * 1000;
-  const VOLUME_FAILURE_COOLDOWN_MS = 10 * 60 * 1000;
+  const runner = createJobRunner({
+    name: 'volume',
+    failureCooldownMs: VOLUME_JOB.failureCooldownMs,
+    initialProgress: { running: false, done: 0, total: 0, error: null },
+    mergeOptions: (previous, next) => ({
+      force: Boolean(previous.force || next.force),
+      delayMs: Math.max(Number(previous.delayMs) || 0, Number(next.delayMs) || 0),
+      minDays: Math.max(0, Math.floor(Number(previous.minDays) || 0), Math.floor(Number(next.minDays) || 0)),
+    }),
+    onChange: (progress) => {
+      store.setState({
+        volumeBuild: {
+          running: progress.running,
+          done: progress.done,
+          total: progress.total,
+          error: progress.error,
+        },
+      });
+      updateJobStatus();
+    },
+    onActivityChange: (active) => {
+      if (!active) store.setState({ jobs: { ...state.jobs, volumes: null } });
+    },
+  });
 
   function kickVolumeJob({ force = false, minDays = 0 } = {}) {
     if (state.jobs.volumes) {
       const requested = Math.max(0, Math.floor(Number(minDays) || 0));
-      if (requested > (Number(state.volumeMeta?.builtDays) || 0)) {
-        state.pendingVolumeMinDays = Math.max(state.pendingVolumeMinDays || 0, requested);
+      const builtDays = Number(state.volumeMeta?.builtDays) || 0;
+      if (force || requested > builtDays) {
+        const task = createVolumeTask();
+        runner.run(task, { force, minDays: requested }).catch(() => {});
       }
       return state.jobs.volumes;
     }
+    if (runner.running) return Promise.resolve();
     if (!state.ready || !state.repo || !isOnline() || !state.stocks.length) return Promise.resolve();
-    if (!force && state.volumeFailedAt && Date.now() - state.volumeFailedAt < VOLUME_FAILURE_COOLDOWN_MS) {
+    if (!force && state.volumeFailedAt && Date.now() - state.volumeFailedAt < VOLUME_JOB.failureCooldownMs) {
       return Promise.resolve();
     }
-
-    const job = runVolumeJob(force, minDays)
-      .catch((error) => {
-        state.volumeFailedAt = Date.now();
-        const message = toPersianErrorMessage(error);
-        state.volumeBuild = { ...state.volumeBuild, running: false, error: message };
-        state.derivedErrors.volumes = message;
-        updateJobStatus();
-        showToast('ساخت میانگین حجم ناموفق بود؛ در به‌روزرسانی بعدی دوباره تلاش می‌شود.', 'warning');
-      })
-      .finally(() => {
-        state.jobs.volumes = null;
-        const pending = state.pendingVolumeMinDays || 0;
-        state.pendingVolumeMinDays = 0;
-        if (pending > 0 && pending > (Number(state.volumeMeta?.builtDays) || 0) && isOnline()) {
-          void kickVolumeJob({ force: false, minDays: pending });
-        }
-      });
-    state.jobs.volumes = job;
+    const task = createVolumeTask();
+    const job = runner.run(task, { force, minDays }).then((result) => result);
+    if (runner.running) {
+      store.setState({ jobs: { ...state.jobs, volumes: job } });
+    }
     return job;
   }
 
-  async function runVolumeJob(force, minDays = 0) {
+  function createVolumeTask() {
+    return async (ctx) => {
+      const force = Boolean(ctx.options.force);
+      const minDays = Math.max(0, Math.floor(Number(ctx.options.minDays) || 0));
+      if (!state.ready || !state.repo || !isOnline() || !state.stocks.length) return;
+      try {
+        await runVolumeJobCore(force, minDays, ctx);
+      } catch (error) {
+        const message = toPersianErrorMessage(error);
+        store.mutate((draft) => {
+          draft.volumeFailedAt = Date.now();
+          draft.derivedErrors.volumes = message;
+        });
+        updateJobStatus();
+        showToast('ساخت میانگین حجم ناموفق بود؛ در به‌روزرسانی بعدی دوباره تلاش می‌شود.', 'warning');
+        throw new Error(message);
+      }
+    };
+  }
+
+  async function runVolumeJobCore(force, minDays = 0, ctx = null) {
+    const setBuildProgress = (patch) => {
+      if (ctx) ctx.setProgress(patch);
+      else store.setState({ volumeBuild: { ...state.volumeBuild, ...patch } });
+    };
     await ensureTradingDates({ force: false });
     if (!state.tradingDates.length) {
       throw new Error('تاریخ‌های معاملاتی در دسترس نیستند؛ میانگین حجم ساخته نشد.');
@@ -85,8 +122,11 @@ export function createVolumeService(deps) {
       const count = await state.repo.getDailyVolumeCount();
       const closeCount = await state.repo.getDailyCloseCount();
       if (count > 0 && closeCount > 0) {
-        state.volumeMap = await state.repo.getVolumeMap(state.settings.volume_avg_days);
-        state.closeMap = await state.repo.getDailyCloseMap();
+        store.setState({
+          volumeMap: await state.repo.getVolumeMap(state.settings.volume_avg_days),
+          closeMap: await state.repo.getDailyCloseMap(),
+          volumeFailedAt: 0,
+        });
         recomputeAll();
         return;
       }
@@ -99,11 +139,14 @@ export function createVolumeService(deps) {
       Number(meta.targetDays) >= targetDays &&
       Number(meta.builtDays ?? 0) < Number(meta.targetDays ?? 0) &&
       Number.isFinite(lastBuildMs) &&
-      Date.now() - lastBuildMs < VOLUME_RETRY_COOLDOWN_MS,
+      Date.now() - lastBuildMs < VOLUME_JOB.partialRefreshCooldownMs,
     );
     if (partialCooldown && plan.storedCount > 0) {
-      state.volumeMap = await state.repo.getVolumeMap(state.settings.volume_avg_days);
-      state.closeMap = await state.repo.getDailyCloseMap();
+      store.setState({
+        volumeMap: await state.repo.getVolumeMap(state.settings.volume_avg_days),
+        closeMap: await state.repo.getDailyCloseMap(),
+        volumeFailedAt: 0,
+      });
       recomputeAll();
       return;
     }
@@ -116,6 +159,8 @@ export function createVolumeService(deps) {
     const entries = [];
     const successDates = [];
     const failures = [];
+    let done = 0;
+    let total = plan.missingWindowDates.length;
 
     const fetchDates = async (dates) => {
       await runPool(dates, 2, async (date) => {
@@ -141,7 +186,8 @@ export function createVolumeService(deps) {
         } catch {
           failures.push(date);
         } finally {
-          state.volumeBuild.done += 1;
+          done += 1;
+          setBuildProgress({ done });
           updateJobStatus();
         }
       });
@@ -151,12 +197,12 @@ export function createVolumeService(deps) {
       plan.orderedDates.reduce((count, date) => count + (storedDates.has(date) ? 1 : 0), 0);
 
     if (plan.missingWindowDates.length > 0) {
-      state.volumeBuild = {
+      setBuildProgress({
         running: true,
         done: 0,
         total: plan.missingWindowDates.length,
         error: null,
-      };
+      });
       updateJobStatus();
       await fetchDates(plan.missingWindowDates);
 
@@ -165,7 +211,8 @@ export function createVolumeService(deps) {
       const shortfall = targetDays - countStoredInOrder();
       if (failures.length > 0 && shortfall > 0 && plan.replacementDates.length > 0) {
         const batch = plan.replacementDates.slice(0, shortfall);
-        state.volumeBuild.total += batch.length;
+        total += batch.length;
+        setBuildProgress({ total });
         await fetchDates(batch);
       }
     }
@@ -177,7 +224,7 @@ export function createVolumeService(deps) {
     }
 
     if (entries.length > 0) {
-      await state.repo.upsertDailyVolumes(entries, VOLUME_HISTORY_KEEP_DAYS);
+      await state.repo.upsertDailyVolumes(entries, VOLUME_JOB.keepDays);
     }
     const freshStored = new Set((await state.repo.getDailyVolumeDates()).map(Number));
     const keptDates = plan.orderedDates.filter((date) => freshStored.has(date));
@@ -191,26 +238,31 @@ export function createVolumeService(deps) {
       failures: failedDates,
     };
     const savedAt = await state.repo.setSnapshot('volume_history_meta', metaData);
-    state.volumeMeta = { ...metaData, updatedAt: savedAt };
-    state.volumeFailedAt = 0;
-    state.volumeMap = await state.repo.getVolumeMap(state.settings.volume_avg_days);
-    state.closeMap = await state.repo.getDailyCloseMap();
-    if (state.volumeBuild.running) {
-      state.volumeBuild = {
-        running: false,
-        done: state.volumeBuild.done,
-        total: state.volumeBuild.total,
-        error: null,
-      };
-    }
+    store.setState({
+      volumeMeta: { ...metaData, updatedAt: savedAt },
+      volumeFailedAt: 0,
+    });
+    store.setState({
+      volumeMap: await state.repo.getVolumeMap(state.settings.volume_avg_days),
+      closeMap: await state.repo.getDailyCloseMap(),
+    });
+    setBuildProgress({ running: false, done, total, error: null });
     if (failedDates.length > 0) {
-      state.derivedErrors.volumes = `دریافت ${formatNumber(failedDates.length)} فایل روزانه ناموفق بود؛ میانگین حجم با ${formatNumber(Math.min(keptDates.length, targetDays))} روز موجود محاسبه شد.`;
+      store.mutate((draft) => {
+        draft.derivedErrors.volumes = `دریافت ${formatNumber(failedDates.length)} فایل روزانه ناموفق بود؛ میانگین حجم با ${formatNumber(Math.min(keptDates.length, targetDays))} روز موجود محاسبه شد.`;
+      });
     } else {
-      state.derivedErrors.volumes = null;
+      store.mutate((draft) => {
+        draft.derivedErrors.volumes = null;
+      });
     }
     recomputeAll();
     updateJobStatus();
     requestViewRender();
+  }
+
+  async function runVolumeJob(force, minDays = 0) {
+    await runVolumeJobCore(force, minDays, null);
   }
   return { kickVolumeJob, runVolumeJob };
 }

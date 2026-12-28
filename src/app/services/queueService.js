@@ -1,4 +1,4 @@
-import { queueBackfillUrls } from '../../api.js';
+import { queueBackfillUrls as defaultQueueBackfillUrls } from '../../api.js';
 import { formatNumber } from '../../utils/format.js';
 import { detectQueue } from '../../domain/metrics.js';
 import { createBackfillRpcHost } from '../../workers/backfillRpcHost.js';
@@ -11,6 +11,7 @@ function defaultCreateWorker() {
 
 export function createQueueService(deps) {
   const {
+    store,
     state,
     api,
     isOnline,
@@ -26,6 +27,7 @@ export function createQueueService(deps) {
     renderQueueHistoryControl,
     createWorker = defaultCreateWorker,
     canUseWorker = () => typeof Worker !== 'undefined',
+    queueBackfillUrls = defaultQueueBackfillUrls,
   } = deps;
 
   async function syncQueueObservations(rows) {
@@ -69,12 +71,17 @@ export function createQueueService(deps) {
     if (!job || message.jobId !== job.jobId) return;
     if (message.type === 'started') {
       const total = Number(message.total);
-      if (Number.isFinite(total) && total > 0) job.total = total;
+      if (Number.isFinite(total) && total > 0) {
+        store.mutate((draft) => {
+          if (draft.queueBackfill) draft.queueBackfill.total = total;
+        });
+      }
       updateQueueBackfillUi();
       return;
     }
     if (message.type === 'day') {
       if (message.ok) {
+        let errorText = null;
         try {
           await state.repo.saveQueueHistoricalDay({
             insCode: job.insCode,
@@ -86,14 +93,28 @@ export function createQueueService(deps) {
             fetchedAt: new Date().toISOString(),
           });
         } catch (error) {
-          job.failed += 1;
-          if (job.errors.length < 5) job.errors.push(`${message.date}: ${storageErrorMessage(error)}`);
+          errorText = `${message.date}: ${storageErrorMessage(error)}`;
         }
+        store.mutate((draft) => {
+          const current = draft.queueBackfill;
+          if (!current) return;
+          if (errorText) {
+            current.failed += 1;
+            if (current.errors.length < 5) current.errors.push(errorText);
+          }
+          current.done += 1;
+        });
       } else {
-        job.failed += 1;
-        if (job.errors.length < 5) job.errors.push(`${message.date}: ${message.error || 'خطای دریافت'}`);
+        store.mutate((draft) => {
+          const current = draft.queueBackfill;
+          if (!current) return;
+          current.failed += 1;
+          if (current.errors.length < 5) {
+            current.errors.push(`${message.date}: ${message.error || 'خطای دریافت'}`);
+          }
+          current.done += 1;
+        });
       }
-      job.done += 1;
       updateQueueBackfillUi();
       return;
     }
@@ -113,8 +134,7 @@ export function createQueueService(deps) {
         // ignore
       }
     }
-    state.queueBackfillWorker = null;
-    state.queueBackfill = null;
+    store.setState({ queueBackfillWorker: null, queueBackfill: null });
     try {
       await loadDerivedData();
     } catch {
@@ -176,22 +196,24 @@ export function createQueueService(deps) {
       return;
     }
     const jobId = `qb_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-    state.queueBackfill = {
-      jobId,
-      insCode: String(stock.insCode),
-      symbol: stock.symbol,
-      total: missing.length,
-      done: 0,
-      failed: 0,
-      running: true,
-      errors: [],
-      startedAt: Date.now(),
-    };
-    state.queueBackfillChain = Promise.resolve();
+    store.setState({
+      queueBackfill: {
+        jobId,
+        insCode: String(stock.insCode),
+        symbol: stock.symbol,
+        total: missing.length,
+        done: 0,
+        failed: 0,
+        running: true,
+        errors: [],
+        startedAt: Date.now(),
+      },
+      queueBackfillChain: Promise.resolve(),
+    });
     updateQueueBackfillUi();
     try {
       const worker = createWorker();
-      state.queueBackfillWorker = worker;
+      store.setState({ queueBackfillWorker: worker });
       const rpcHost = createBackfillRpcHost({
         requestUrl: (url, options) => api.requestUrl(url, options),
         isActive: () =>
@@ -210,18 +232,20 @@ export function createQueueService(deps) {
           return;
         }
         if (!state.queueBackfill || state.queueBackfill.jobId !== message.jobId) return;
-        state.queueBackfillChain = state.queueBackfillChain
+        const next = state.queueBackfillChain
           .then(() => handleQueueBackfillMessage(message))
           .catch((error) => {
             console.warn('Queue backfill message failed', error);
           });
+        store.setState({ queueBackfillChain: next });
       };
       worker.onerror = (event) => {
         if (!state.queueBackfill) return;
         const message = event?.message || 'خطای Web Worker';
-        state.queueBackfillChain = state.queueBackfillChain
+        const next = state.queueBackfillChain
           .then(() => finishQueueBackfill({ cancelled: false, error: message }))
           .catch(() => {});
+        store.setState({ queueBackfillChain: next });
       };
       worker.postMessage({
         type: 'backfill',
@@ -232,8 +256,7 @@ export function createQueueService(deps) {
         }),
       });
     } catch (error) {
-      state.queueBackfill = null;
-      state.queueBackfillWorker = null;
+      store.setState({ queueBackfill: null, queueBackfillWorker: null });
       updateQueueBackfillUi();
       showToast(`اجرای Worker ممکن نشد: ${toPersianErrorMessage(error)}`, 'error');
     }
@@ -249,10 +272,11 @@ export function createQueueService(deps) {
         // ignore
       }
     }
-    state.queueBackfillWorker = null;
-    state.queueBackfillChain = state.queueBackfillChain
+    store.setState({ queueBackfillWorker: null });
+    const next = state.queueBackfillChain
       .then(() => finishQueueBackfill({ cancelled: true }))
       .catch(() => {});
+    store.setState({ queueBackfillChain: next });
   }
   return {
     syncQueueObservations,

@@ -1,14 +1,35 @@
 import { chromium } from 'playwright-core';
+import { CHROME_NOT_FOUND_ERROR, resolveChromePath } from './chrome-path.mjs';
 
 const url = process.env.APP_URL || 'http://localhost:4173/';
-const executablePath =
-  process.env.CHROME_PATH || 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
 const viewport = {
   width: Number(process.env.VIEW_WIDTH || 390),
   height: Number(process.env.VIEW_HEIGHT || 844),
 };
 
-const browser = await chromium.launch({ executablePath, headless: true });
+async function launchBrowser() {
+  const executablePath = resolveChromePath();
+  if (executablePath) {
+    try {
+      return await chromium.launch({ executablePath, headless: true });
+    } catch {
+      // fall through to channel fallback below
+    }
+  }
+  try {
+    return await chromium.launch({ channel: 'chrome', headless: true });
+  } catch {
+    throw new Error(CHROME_NOT_FOUND_ERROR);
+  }
+}
+
+let browser;
+try {
+  browser = await launchBrowser();
+} catch (error) {
+  console.error(error.message);
+  process.exit(1);
+}
 const context = await browser.newContext({ viewport, locale: 'fa-IR', timezoneId: 'Asia/Tehran' });
 const page = await context.newPage();
 const logs = [];

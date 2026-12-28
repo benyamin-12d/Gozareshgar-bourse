@@ -32,10 +32,14 @@ export function createTabCoordinator({
   let heartbeatTimer = null;
   let leaderTimeoutTimer = null;
   let probeWaiters = new Map();
+  let probeTimers = new Map();
   let probeSeq = 0;
   let stopped = false;
   let warned = false;
   let lastSnapshot = null;
+  let suspended = false;
+  let resuming = false;
+  let windowListenersAttached = false;
 
   function snapshot() {
     return {
@@ -48,13 +52,15 @@ export function createTabCoordinator({
 
   function emit(reason) {
     const next = snapshot();
+    // `previous` is null on the first emission and the prior snapshot afterwards.
+    const previous = lastSnapshot;
     const changed =
-      !lastSnapshot ||
-      lastSnapshot.role !== next.role ||
-      lastSnapshot.mode !== next.mode ||
-      lastSnapshot.leaderPresent !== next.leaderPresent;
+      !previous ||
+      previous.role !== next.role ||
+      previous.mode !== next.mode ||
+      previous.leaderPresent !== next.leaderPresent;
     lastSnapshot = next;
-    if (changed) onRoleChange(next, lastSnapshot, reason);
+    if (changed) onRoleChange(next, previous, reason);
   }
 
   function post(message) {
@@ -106,7 +112,7 @@ export function createTabCoordinator({
   }
 
   function becomeLeader(reason) {
-    if (stopped || role === 'leader') return;
+    if (stopped || suspended || role === 'leader') return;
     role = 'leader';
     leaderPresent = true;
     clearLeaderTimeout();
@@ -131,6 +137,7 @@ export function createTabCoordinator({
   function onChannelMessage(event) {
     const message = event?.data;
     if (!message || typeof message !== 'object' || message.from === tabId) return;
+    if (suspended) return;
     switch (message.type) {
       case 'probe':
         if (role === 'leader') {
@@ -140,6 +147,7 @@ export function createTabCoordinator({
         break;
       case 'probe-response':
         if (message.to === tabId) {
+          clearProbeTimer(message.requestId);
           const waiter = probeWaiters.get(message.requestId);
           if (waiter) {
             probeWaiters.delete(message.requestId);
@@ -149,6 +157,7 @@ export function createTabCoordinator({
         break;
       case 'leader-heartbeat':
       case 'leader-claimed': {
+        if (resuming) break;
         leaderPresent = true;
         if (role === 'follower') {
           armLeaderTimeout();
@@ -187,11 +196,72 @@ export function createTabCoordinator({
     }
   }
 
+  function attachWindowListeners() {
+    if (windowListenersAttached || !windowRef?.addEventListener) return;
+    windowRef.addEventListener('pagehide', onPageHide);
+    windowRef.addEventListener('pageshow', onPageShow);
+    windowListenersAttached = true;
+  }
+
+  function detachWindowListeners() {
+    if (!windowListenersAttached) return;
+    windowRef?.removeEventListener?.('pagehide', onPageHide);
+    windowRef?.removeEventListener?.('pageshow', onPageShow);
+    windowListenersAttached = false;
+  }
+
   function onPageHide() {
-    if (role !== 'leader') return;
-    post({ type: 'leader-pagehide' });
+    if (stopped) return;
+    const wasLeader = role === 'leader';
+    if (wasLeader) post({ type: 'leader-pagehide' });
     releaseHeldLock();
     stopHeartbeat();
+    clearLeaderTimeout();
+    suspended = true;
+    if (wasLeader) {
+      role = 'follower';
+      leaderPresent = false;
+      emit('pagehide');
+      return;
+    }
+    if (role === 'follower') {
+      leaderPresent = false;
+      emit('pagehide');
+    }
+  }
+
+  async function onPageShow() {
+    if (stopped || !suspended) return;
+    suspended = false;
+    if (mode === 'locks') {
+      const acquired = await tryAcquireLockIfAvailable('resumed');
+      if (stopped || suspended) return;
+      if (!acquired) {
+        role = 'follower';
+        leaderPresent = true;
+        queueWaitingLock();
+        emit('resumed');
+      }
+      return;
+    }
+    if (mode === 'broadcast') {
+      resuming = true;
+      const { response, requestId } = probeForLeader();
+      const sawLeader = await response;
+      clearProbeTimer(requestId);
+      resuming = false;
+      if (stopped || suspended) return;
+      if (sawLeader) {
+        role = 'follower';
+        leaderPresent = true;
+        armLeaderTimeout();
+        emit('resumed');
+      } else {
+        becomeLeader('resumed');
+      }
+      return;
+    }
+    if (mode === 'none' && role !== 'leader') becomeLeader('resumed');
   }
 
   function stepDown({ reason, grantTo = null, announce = true }) {
@@ -217,7 +287,7 @@ export function createTabCoordinator({
     locks
       .request(lockName, async (lock) => {
         waitingLockRequested = false;
-        if (!lock || stopped) return;
+        if (!lock || stopped || suspended) return;
         let release;
         const held = new Promise((resolve) => {
           release = resolve;
@@ -234,7 +304,7 @@ export function createTabCoordinator({
       });
   }
 
-  async function tryAcquireLockIfAvailable() {
+  async function tryAcquireLockIfAvailable(reason = 'lock-acquired') {
     return new Promise((resolve) => {
       let settled = false;
       const finish = (value) => {
@@ -248,7 +318,7 @@ export function createTabCoordinator({
             finish(false);
             return;
           }
-          if (stopped) {
+          if (stopped || suspended) {
             finish(false);
             return;
           }
@@ -260,7 +330,7 @@ export function createTabCoordinator({
             releaseLock = null;
             release();
           };
-          becomeLeader('lock-acquired');
+          becomeLeader(reason);
           finish(true);
           await held;
         })
@@ -269,6 +339,7 @@ export function createTabCoordinator({
   }
 
   async function requestTakeover() {
+    if (stopped || suspended) return false;
     if (role === 'leader') return false;
     if (!leaderPresent && mode !== 'locks') {
       becomeLeader('takeover');
@@ -280,6 +351,33 @@ export function createTabCoordinator({
     return true;
   }
 
+  function clearProbeTimer(requestId) {
+    const timer = probeTimers.get(requestId);
+    if (timer !== undefined) {
+      clearTimeoutFn(timer);
+      probeTimers.delete(requestId);
+    }
+  }
+
+  function probeForLeader() {
+    const requestId = `probe-${tabId}-${(probeSeq += 1)}`;
+    const response = new Promise((resolve) => {
+      probeWaiters.set(requestId, resolve);
+    });
+    post({ type: 'probe', requestId });
+    const timer = setTimeoutFn(() => {
+      probeTimers.delete(requestId);
+      const waiter = probeWaiters.get(requestId);
+      if (waiter) {
+        probeWaiters.delete(requestId);
+        waiter(false);
+      }
+    }, probeTimeoutMs);
+    probeTimers.set(requestId, timer);
+    /** @type {any} */ (timer)?.unref?.();
+    return { response, timer, requestId };
+  }
+
   async function start() {
     if (channelFactory) {
       try {
@@ -289,11 +387,15 @@ export function createTabCoordinator({
         channel = null;
       }
     }
-    windowRef?.addEventListener?.('pagehide', onPageHide);
+    attachWindowListeners();
 
     if (locks?.request) {
       mode = 'locks';
       const acquired = await tryAcquireLockIfAvailable();
+      if (stopped || suspended) {
+        role = 'follower';
+        return snapshot();
+      }
       if (!acquired) {
         role = 'follower';
         leaderPresent = true;
@@ -305,21 +407,13 @@ export function createTabCoordinator({
 
     if (channel) {
       mode = 'broadcast';
-      const requestId = `probe-${tabId}-${(probeSeq += 1)}`;
-      const response = new Promise((resolve) => {
-        probeWaiters.set(requestId, resolve);
-      });
-      post({ type: 'probe', requestId });
-      const timer = setTimeoutFn(() => {
-        const waiter = probeWaiters.get(requestId);
-        if (waiter) {
-          probeWaiters.delete(requestId);
-          waiter(false);
-        }
-      }, probeTimeoutMs);
-      /** @type {any} */ (timer)?.unref?.();
+      const { response, requestId } = probeForLeader();
       const sawLeader = await response;
-      clearTimeoutFn(timer);
+      clearProbeTimer(requestId);
+      if (stopped || suspended) {
+        role = 'follower';
+        return snapshot();
+      }
       if (sawLeader) {
         role = 'follower';
         leaderPresent = true;
@@ -344,12 +438,16 @@ export function createTabCoordinator({
 
   function stop() {
     stopped = true;
+    suspended = false;
+    resuming = false;
     stopHeartbeat();
     clearLeaderTimeout();
-    windowRef?.removeEventListener?.('pagehide', onPageHide);
+    detachWindowListeners();
     releaseHeldLock();
     for (const waiter of probeWaiters.values()) waiter(false);
     probeWaiters = new Map();
+    for (const timer of probeTimers.values()) clearTimeoutFn(timer);
+    probeTimers = new Map();
     if (channel) {
       try {
         channel.removeEventListener?.('message', onChannelMessage);

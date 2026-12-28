@@ -1,8 +1,11 @@
 import { buildSectorPeFallback } from '../../domain/metrics.js';
 import { normalizeInstrumentInfo } from '../../domain/normalize.js';
+import { createJobRunner } from '../jobRunner.js';
+import { SECTOR_JOB } from '../jobConfig.js';
 
 export function createSectorService(deps) {
   const {
+    store,
     state,
     api,
     runPool,
@@ -14,6 +17,26 @@ export function createSectorService(deps) {
     toPersianErrorMessage,
   } = deps;
 
+  const runner = createJobRunner({
+    name: 'sector',
+    failureCooldownMs: SECTOR_JOB.failureCooldownMs,
+    initialProgress: { running: false, done: 0, total: 0, error: null },
+    onChange: (progress) => {
+      store.setState({
+        sectorRefresh: {
+          running: progress.running,
+          done: progress.done,
+          total: progress.total,
+          error: progress.error,
+        },
+      });
+      updateJobStatus();
+    },
+    onActivityChange: (active) => {
+      if (!active) store.setState({ jobs: { ...state.jobs, sectors: null } });
+    },
+  });
+
   async function persistSector(sectorCode, sectorName, sectorPe, source, updatedAt) {
     const entry = {
       sector_code: String(sectorCode),
@@ -22,7 +45,9 @@ export function createSectorService(deps) {
       source,
       updated_at: updatedAt,
     };
-    state.sectorCache.set(entry.sector_code, entry);
+    store.mutate((draft) => {
+      draft.sectorCache.set(entry.sector_code, entry);
+    });
     await state.repo.setSectorCache({
       sectorCode: entry.sector_code,
       sectorName: entry.sector_name,
@@ -45,8 +70,13 @@ export function createSectorService(deps) {
 
   function kickSectorJob({ force = false } = {}) {
     if (state.jobs.sectors) return state.jobs.sectors;
+    if (runner.running) return state.jobs.sectors || Promise.resolve();
     if (!state.ready || !state.repo || !isOnline() || !state.stocks.length) return Promise.resolve();
-    if (force) state.sectorAttempted.clear();
+    if (force && SECTOR_JOB.forceClearsAttempted) {
+      store.mutate((draft) => {
+        draft.sectorAttempted.clear();
+      });
+    }
 
     const groups = collectSectorGroups();
     const fallbackMap = buildSectorPeFallback(state.stocks);
@@ -98,68 +128,76 @@ export function createSectorService(deps) {
       return Promise.resolve();
     }
 
-    state.sectorRefresh = {
-      running: true,
-      done: 0,
-      total: networkNeeded.length,
-      error: null,
-    };
-    state.derivedErrors.sectors = null;
-    updateJobStatus();
-
-    const job = (async () => {
+    const task = async (ctx) => {
+      ctx.setProgress({ running: true, done: 0, total: networkNeeded.length, error: null });
+      store.mutate((draft) => {
+        draft.derivedErrors.sectors = null;
+      });
+      updateJobStatus();
       let lastError = null;
-      await runPool(networkNeeded, 2, async ({ sectorCode, stock }) => {
-        state.sectorAttempted.add(sectorCode);
-        try {
-          const payload = await api.getInstrumentInfo(stock.insCode);
-          const info = normalizeInstrumentInfo(payload);
-          if (!info) throw new Error('پاسخ اطلاعات سهم نامعتبر بود.');
-          const nowIso = new Date().toISOString();
-          info.updatedAt = nowIso;
-          state.instrumentInfo.set(stock.insCode, info);
-          await state.repo.setInstrumentInfoCache(stock.insCode, info);
-          const existing = state.sectorCache.get(sectorCode);
-          const name = info.sectorName || existing?.sector_name || '';
-          if (info.sectorPE > 0) {
-            await persistSector(sectorCode, name, info.sectorPE, 'direct', nowIso);
-          } else {
-            const fallback = fallbackMap.get(sectorCode)?.pe ?? null;
-            await persistSector(sectorCode, name, fallback, fallback > 0 ? 'median' : 'none', nowIso);
+      let done = 0;
+      try {
+        await runPool(networkNeeded, 2, async ({ sectorCode, stock }) => {
+          store.mutate((draft) => {
+            draft.sectorAttempted.add(sectorCode);
+          });
+          try {
+            const payload = await api.getInstrumentInfo(stock.insCode);
+            const info = normalizeInstrumentInfo(payload);
+            if (!info) throw new Error('پاسخ اطلاعات سهم نامعتبر بود.');
+            const nowIso = new Date().toISOString();
+            info.updatedAt = nowIso;
+            store.mutate((draft) => {
+              draft.instrumentInfo.set(stock.insCode, info);
+            });
+            await state.repo.setInstrumentInfoCache(stock.insCode, info);
+            const existing = state.sectorCache.get(sectorCode);
+            const name = info.sectorName || existing?.sector_name || '';
+            if (info.sectorPE > 0) {
+              await persistSector(sectorCode, name, info.sectorPE, 'direct', nowIso);
+            } else {
+              const fallback = fallbackMap.get(sectorCode)?.pe ?? null;
+              await persistSector(sectorCode, name, fallback, fallback > 0 ? 'median' : 'none', nowIso);
+            }
+          } catch (error) {
+            lastError = toPersianErrorMessage(error);
+          } finally {
+            done += 1;
+            ctx.setProgress({ done });
+            updateJobStatus();
           }
-        } catch (error) {
-          lastError = toPersianErrorMessage(error);
-        } finally {
-          state.sectorRefresh.done += 1;
+        });
+        if (lastError) {
+          store.mutate((draft) => {
+            draft.derivedErrors.sectors =
+              'برخی P/Eهای صنعت دریافت نشدند؛ برای صنایع بدون داده، میانهٔ P/E سهم‌ها به‌صورت «تخمینی» نمایش داده می‌شود.';
+          });
+          recomputeAll();
+          updateJobStatus();
+          requestViewRender();
+          const error = new Error(lastError);
+          /** @type {any} */ (error).preserveSectorError = true;
+          throw error;
+        }
+        recomputeAll();
+        updateJobStatus();
+        requestViewRender();
+      } catch (error) {
+        if (!(/** @type {any} */ (error)?.preserveSectorError)) {
+          const message = toPersianErrorMessage(error);
+          store.mutate((draft) => {
+            draft.derivedErrors.sectors = message;
+          });
           updateJobStatus();
         }
-      });
-
-      state.sectorRefresh = {
-        running: false,
-        done: state.sectorRefresh.done,
-        total: networkNeeded.length,
-        error: lastError,
-      };
-      if (lastError) {
-        state.derivedErrors.sectors =
-          'برخی P/Eهای صنعت دریافت نشدند؛ برای صنایع بدون داده، میانهٔ P/E سهم‌ها به‌صورت «تخمینی» نمایش داده می‌شود.';
+        throw error;
       }
-      recomputeAll();
-      updateJobStatus();
-      requestViewRender();
-    })()
-      .catch((error) => {
-        const message = toPersianErrorMessage(error);
-        state.derivedErrors.sectors = message;
-        state.sectorRefresh = { ...state.sectorRefresh, running: false, error: message };
-        updateJobStatus();
-      })
-      .finally(() => {
-        state.jobs.sectors = null;
-      });
+    };
 
-    state.jobs.sectors = job;
+    const job = runner.run(task);
+    if (runner.running) {
+      store.setState({ jobs: { ...state.jobs, sectors: job } });
+    }
     return job;
   }
   return { persistSector, collectSectorGroups, kickSectorJob };

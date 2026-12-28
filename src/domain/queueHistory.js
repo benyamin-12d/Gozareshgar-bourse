@@ -1,5 +1,5 @@
-export const QUEUE_WINDOW_START_SECONDS = 8 * 3600 + 30 * 60;
-export const QUEUE_WINDOW_END_SECONDS = 12 * 3600 + 35 * 60;
+const QUEUE_WINDOW_START_SECONDS = 8 * 3600 + 30 * 60;
+const QUEUE_WINDOW_END_SECONDS = 12 * 3600 + 35 * 60;
 const PRICE_EPS = 0.011;
 
 function num(value) {

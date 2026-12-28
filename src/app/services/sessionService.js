@@ -11,9 +11,12 @@ import {
   normalizeDailySessionRows,
   normalizeSymbol,
 } from '../../domain/normalize.js';
+import { createJobRunner } from '../jobRunner.js';
+import { SESSION_JOB } from '../jobConfig.js';
 
 export function createSessionService(deps) {
   const {
+    store,
     state,
     api,
     runPool,
@@ -30,9 +33,11 @@ export function createSessionService(deps) {
     requestViewRender,
   } = deps;
 
+  const tradingDatesRunner = createJobRunner({ name: 'trading-dates' });
+
   function applyDisplaySession(display) {
     if (!display || !Array.isArray(display.stocks) || display.stocks.length === 0) return false;
-    state.activeDisplay = display;
+    store.setState({ activeDisplay: display });
     const activeStocks = display.stocks;
     mergeStocksIntoCatalog(activeStocks);
     let displayStocks = stocksWithHaltedCatalog(activeStocks);
@@ -123,26 +128,28 @@ export function createSessionService(deps) {
     }
 
     setStocks(displayStocks);
-    state.totalInstruments = display.totalInstruments ?? activeStocks.length;
     const effectiveClosing = Boolean(closingApplied && !closingApplied.sameDate);
-    state.snapshotFetchedAt =
-      closingApplied?.fetchedAt ||
-      (display.source === 'daily'
-        ? display.fetchedAt || display.capturedAt || null
-        : display.capturedAt || display.fetchedAt || null);
-    state.snapshotFromCache = !display.isLive;
-    state.sessionInfo = {
-      tradeDate: effectiveClosing ? closingApplied.date : display.tradeDate,
-      source: effectiveClosing ? 'closing_info' : display.source,
-      isLive: display.isLive,
-      isPartial: effectiveClosing ? false : display.isPartial,
-      isStale: effectiveClosing ? false : display.isStale,
-      capturedAt: display.capturedAt || null,
-      fetchedAt: closingApplied?.fetchedAt || display.fetchedAt || null,
-      queueCapturedAt: closingApplied && !closingApplied.sameDate ? null : display.queueCapturedAt || null,
-      hasQueue: closingApplied && !closingApplied.sameDate ? false : Boolean(display.hasQueue),
-      closingInfo: closingApplied,
-    };
+    store.setState({
+      totalInstruments: display.totalInstruments ?? activeStocks.length,
+      snapshotFetchedAt:
+        closingApplied?.fetchedAt ||
+        (display.source === 'daily'
+          ? display.fetchedAt || display.capturedAt || null
+          : display.capturedAt || display.fetchedAt || null),
+      snapshotFromCache: !display.isLive,
+      sessionInfo: {
+        tradeDate: effectiveClosing ? closingApplied.date : display.tradeDate,
+        source: effectiveClosing ? 'closing_info' : display.source,
+        isLive: display.isLive,
+        isPartial: effectiveClosing ? false : display.isPartial,
+        isStale: effectiveClosing ? false : display.isStale,
+        capturedAt: display.capturedAt || null,
+        fetchedAt: closingApplied?.fetchedAt || display.fetchedAt || null,
+        queueCapturedAt: closingApplied && !closingApplied.sameDate ? null : display.queueCapturedAt || null,
+        hasQueue: closingApplied && !closingApplied.sameDate ? false : Boolean(display.hasQueue),
+        closingInfo: closingApplied,
+      },
+    });
     return true;
   }
   async function loadLocalState() {
@@ -181,60 +188,68 @@ export function createSessionService(deps) {
       repo.getSnapshot('closing_session_snapshot'),
     ]);
 
-    state.settings = settings;
-    state.toggles = toggles;
-    state.watchlist = watchlist;
-    state.sectorCache = sectorCache;
-    state.instrumentInfo = instrumentInfo;
-    state.flowCache = flowCache;
-    state.priceCache = priceCache;
-    state.volumeMeta = volumeMetaSnapshot.data || null;
-    state.marketIndex = indexSnapshot.data || null;
+    /** @type {Record<string, any>} */
+    const statePatch = {
+      settings,
+      toggles,
+      watchlist,
+      sectorCache,
+      instrumentInfo,
+      flowCache,
+      priceCache,
+      volumeMeta: volumeMetaSnapshot.data || null,
+      marketIndex: indexSnapshot.data || null,
+      marketStatus: fallbackLocalStatus(),
+    };
     if (Array.isArray(datesSnapshot.data?.dates)) {
-      state.tradingDates = datesSnapshot.data.dates;
-      state.tradingDatesUpdatedAt = datesSnapshot.updatedAt;
+      statePatch.tradingDates = datesSnapshot.data.dates;
+      statePatch.tradingDatesUpdatedAt = datesSnapshot.updatedAt;
     }
-    state.marketStatus = fallbackLocalStatus();
+    store.setState(statePatch);
 
     if (Array.isArray(catalogSnapshot.data?.items)) {
-      for (const entry of catalogSnapshot.data.items) {
-        if (entry?.insCode) state.instrumentCatalog.set(String(entry.insCode), entry);
-      }
-      state.catalogMeta = {
-        scannedAt: catalogSnapshot.data.scannedAt || null,
-        updatedAt: catalogSnapshot.data.updatedAt || catalogSnapshot.updatedAt || null,
-        version: Number(catalogSnapshot.data.version) || null,
-      };
+      store.mutate((draft) => {
+        for (const entry of catalogSnapshot.data.items) {
+          if (entry?.insCode) draft.instrumentCatalog.set(String(entry.insCode), entry);
+        }
+        draft.catalogMeta = {
+          scannedAt: catalogSnapshot.data.scannedAt || null,
+          updatedAt: catalogSnapshot.data.updatedAt || catalogSnapshot.updatedAt || null,
+          version: Number(catalogSnapshot.data.version) || null,
+        };
+      });
     }
 
     if (liveSnapshot.data && Array.isArray(liveSnapshot.data.stocks) && liveSnapshot.data.stocks.length > 0) {
-      state.liveSession = liveSnapshot.data;
+      store.setState({ liveSession: liveSnapshot.data });
     }
     if (
       dailySnapshot.data &&
       Array.isArray(dailySnapshot.data.stocks) &&
       dailySnapshot.data.stocks.length > 0
     ) {
-      state.dailySession = dailySnapshot.data;
+      store.setState({ dailySession: dailySnapshot.data });
     }
     if (
       closingSnapshot.data &&
       Array.isArray(closingSnapshot.data.stocks) &&
       closingSnapshot.data.stocks.length > 0
     ) {
-      state.closingSession = closingSnapshot.data;
+      store.setState({ closingSession: closingSnapshot.data });
     }
     if (!state.liveSession && legacySnapshot.data && Array.isArray(legacySnapshot.data.stocks)) {
       const inferredDate =
         Number(indexSnapshot.data?.tradeDate) || Number(datesSnapshot.data?.dates?.[0]) || null;
-      state.liveSession = {
-        tradeDate: inferredDate,
-        capturedAt: legacySnapshot.data.fetchedAt || legacySnapshot.updatedAt,
-        fetchedAt: legacySnapshot.data.fetchedAt || legacySnapshot.updatedAt,
-        stocks: legacySnapshot.data.stocks,
-        totalInstruments: legacySnapshot.data.totalInstruments ?? legacySnapshot.data.stocks.length,
-        legacy: true,
-      };
+      store.setState({
+        liveSession: {
+          tradeDate: inferredDate,
+          capturedAt: legacySnapshot.data.fetchedAt || legacySnapshot.updatedAt,
+          fetchedAt: legacySnapshot.data.fetchedAt || legacySnapshot.updatedAt,
+          stocks: legacySnapshot.data.stocks,
+          totalInstruments: legacySnapshot.data.totalInstruments ?? legacySnapshot.data.stocks.length,
+          legacy: true,
+        },
+      });
     }
     const initialDisplay = selectSessionDisplay({
       isOpen: false,
@@ -244,8 +259,10 @@ export function createSessionService(deps) {
     });
     if (initialDisplay) applyDisplaySession(initialDisplay);
 
-    state.volumeMap = await repo.getVolumeMap(state.settings.volume_avg_days);
-    state.closeMap = await repo.getDailyCloseMap();
+    store.setState({
+      volumeMap: await repo.getVolumeMap(state.settings.volume_avg_days),
+      closeMap: await repo.getDailyCloseMap(),
+    });
     await resolveWatchlistIdentity();
     await loadDerivedData();
     recomputeAll();
@@ -259,7 +276,12 @@ export function createSessionService(deps) {
   }
   function dailyAttemptAllowed(date, force) {
     if (force) return true;
-    if (state.lastDailyAttemptDate === date && Date.now() - state.lastDailyAttemptAt < 120000) return false;
+    if (
+      state.lastDailyAttemptDate === date &&
+      Date.now() - state.lastDailyAttemptAt < SESSION_JOB.dailyAttemptThrottleMs
+    ) {
+      return false;
+    }
     return true;
   }
 
@@ -331,7 +353,7 @@ export function createSessionService(deps) {
       !isCompleteDailySession(state.dailySession)
     ) {
       // کش قدیمی/بدون اعتبارسنجی (مثلاً فایل ناقص نسخهٔ قبل) نباید دوباره official حساب شود.
-      state.dailySession = null;
+      store.setState({ dailySession: null });
     }
     if (
       requested &&
@@ -367,8 +389,7 @@ export function createSessionService(deps) {
       }
       if (!dailyHistoryRequestAllowed(date)) continue;
       if (!dailyAttemptAllowed(date, force)) continue;
-      state.lastDailyAttemptDate = date;
-      state.lastDailyAttemptAt = Date.now();
+      store.setState({ lastDailyAttemptDate: date, lastDailyAttemptAt: Date.now() });
       try {
         const payload = await api.getDailyMarketHistory(date);
         const rows = normalizeDailySessionRows(payload);
@@ -414,7 +435,7 @@ export function createSessionService(deps) {
           coverage: Number(assessment.coverage.toFixed(4)),
         };
         if (!state.dailySession || Number(date) >= Number(state.dailySession.tradeDate)) {
-          state.dailySession = dailySession;
+          store.setState({ dailySession });
           await state.repo.setSnapshot('daily_session_snapshot', dailySession);
         }
         return true;
@@ -435,21 +456,21 @@ export function createSessionService(deps) {
     );
   }
 
-  const DAILY_RETRY_DELAYS_MS = [5, 10, 20, 30, 60, 120, 240].map((minutes) => minutes * 60 * 1000);
-
   function scheduleDailyRetry(date, attempts = 0) {
     const target = Number(date);
-    if (!(target > 0) || attempts >= DAILY_RETRY_DELAYS_MS.length) {
-      state.dailyRetry = null;
+    if (!(target > 0) || attempts >= SESSION_JOB.dailyRetryDelaysMs.length) {
+      store.setState({ dailyRetry: null });
       return;
     }
     const previous = state.dailyRetry && Number(state.dailyRetry.date) === target ? state.dailyRetry : null;
-    state.dailyRetry = {
-      date: target,
-      attempts,
-      nextAt: Date.now() + DAILY_RETRY_DELAYS_MS[Math.max(0, attempts)],
-      startedAt: previous?.startedAt || Date.now(),
-    };
+    store.setState({
+      dailyRetry: {
+        date: target,
+        attempts,
+        nextAt: Date.now() + SESSION_JOB.dailyRetryDelaysMs[Math.max(0, attempts)],
+        startedAt: previous?.startedAt || Date.now(),
+      },
+    });
   }
 
   async function fetchMissingClosingStocks(tradeDate) {
@@ -493,14 +514,15 @@ export function createSessionService(deps) {
     });
     if (!fetchedAny) return false;
     const stocks = [...byCode.values()];
-    state.closingSession = {
+    const closingSession = {
       tradeDate: date,
       fetchedAt: new Date().toISOString(),
       stocks,
       totalInstruments: stocks.length,
     };
+    store.setState({ closingSession });
     try {
-      await state.repo.setSnapshot('closing_session_snapshot', state.closingSession);
+      await state.repo.setSnapshot('closing_session_snapshot', closingSession);
     } catch (error) {
       console.warn('Closing session save failed', error);
     }
@@ -524,9 +546,11 @@ export function createSessionService(deps) {
     if (!dailyHistoryRequestAllowed(retry.date)) return;
     if (Date.now() < retry.nextAt) return;
     if (hasOfficialDailySession(retry.date)) {
-      state.dailyRetry = null;
+      store.setState({ dailyRetry: null });
       return;
     }
+    // این زمان‌بندی یک backoff عمومی jobRunner نیست (توالی تأخیرها و منطق تلاش/موفقیت خاص است)
+    // و به‌صورت زنجیرهٔ صریح Promise با سازگاری state.jobs.dailyRetry نگه داشته شده است.
     const job = (async () => {
       const target = Number(retry.date);
       await ensureDailySession(target, {
@@ -535,7 +559,7 @@ export function createSessionService(deps) {
         baseStocks: state.stocks,
       });
       if (hasOfficialDailySession(target)) {
-        state.dailyRetry = null;
+        store.setState({ dailyRetry: null });
         if (state.activeDisplay) {
           const display = selectSessionDisplay({
             isOpen: false,
@@ -560,9 +584,13 @@ export function createSessionService(deps) {
         scheduleDailyRetry(retry.date, retry.attempts + 1);
       })
       .finally(() => {
-        state.jobs.dailyRetry = null;
+        store.mutate((draft) => {
+          draft.jobs.dailyRetry = null;
+        });
       });
-    state.jobs.dailyRetry = job;
+    store.mutate((draft) => {
+      draft.jobs.dailyRetry = job;
+    });
   }
   async function ensureTradingDates({ force = false } = {}) {
     const todayCompact = getTehranCompact(state.now);
@@ -570,19 +598,23 @@ export function createSessionService(deps) {
     const sameDay = state.tradingDatesUpdatedAt && isSameTehranDay(state.tradingDatesUpdatedAt, state.now);
     if (!force && state.tradingDates.length > 0 && sameDay) {
       if (!isOpen || state.tradingDates[0] === todayCompact) return state.tradingDates;
-      if (Date.now() - state.tradingDatesAttemptedAt < 5 * 60 * 1000) return state.tradingDates;
+      if (Date.now() - state.tradingDatesAttemptedAt < SESSION_JOB.tradingDatesAttemptThrottleMs) {
+        return state.tradingDates;
+      }
     }
     if (state.jobs.tradingDates) return state.jobs.tradingDates;
+    if (tradingDatesRunner.running) return state.jobs.tradingDates || Promise.resolve();
 
-    state.tradingDatesAttemptedAt = Date.now();
-    const job = (async () => {
+    // Throttle gate returns cached dates synchronously without starting a job; single-flight and
+    // the actual fetch attempt are delegated to jobRunner with SESSION_JOB timing constants.
+    store.setState({ tradingDatesAttemptedAt: Date.now() });
+    const task = async () => {
       try {
         const payload = await api.getIndexHistory();
         const dates = extractTradingDates(payload, 120);
         if (!dates.length) throw new Error('تاریخ‌های معاملاتی از سرور بورس دریافت نشد.');
         const savedAt = await state.repo.setSnapshot('trading_dates', { dates });
-        state.tradingDates = dates;
-        state.tradingDatesUpdatedAt = savedAt;
+        store.setState({ tradingDates: dates, tradingDatesUpdatedAt: savedAt });
         return dates;
       } catch (error) {
         if (state.tradingDates.length > 0) {
@@ -591,10 +623,21 @@ export function createSessionService(deps) {
         }
         throw error;
       }
-    })().finally(() => {
-      state.jobs.tradingDates = null;
+    };
+    const job = tradingDatesRunner.run(task, { force }).then((result) => {
+      if (!result.ok) throw result.error;
+      return result.value;
     });
-    state.jobs.tradingDates = job;
+    store.mutate((draft) => {
+      draft.jobs.tradingDates = job;
+    });
+    job
+      .finally(() => {
+        store.mutate((draft) => {
+          draft.jobs.tradingDates = null;
+        });
+      })
+      .catch(() => {});
     return job;
   }
   return {

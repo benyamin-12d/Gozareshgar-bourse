@@ -18,6 +18,7 @@ export function createRenderScheduler({
   render,
 }) {
   let frameId = null;
+  let scheduled = false;
   let pending = false;
 
   function request() {
@@ -26,8 +27,12 @@ export function createRenderScheduler({
       pending = true;
       return false;
     }
-    if (frameId !== null) return false;
-    frameId = requestFrame(() => {
+    if (scheduled) return false;
+    scheduled = true;
+    let fired = false;
+    const id = requestFrame(() => {
+      fired = true;
+      scheduled = false;
       frameId = null;
       if (!isEnabled()) return;
       if (isOverlayOpen()) {
@@ -36,6 +41,7 @@ export function createRenderScheduler({
       }
       render();
     });
+    if (!fired) frameId = id;
     return true;
   }
 
@@ -55,6 +61,7 @@ export function createRenderScheduler({
       }
     }
     frameId = null;
+    scheduled = false;
     pending = false;
   }
 
@@ -66,7 +73,7 @@ export function createRenderScheduler({
       return pending;
     },
     get scheduled() {
-      return frameId !== null;
+      return scheduled;
     },
   };
 }

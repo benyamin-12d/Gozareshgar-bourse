@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createJobRunner } from '../src/app/jobRunner.js';
 
 function deferred() {
@@ -138,5 +138,59 @@ describe('createJobRunner', () => {
     expect(runner.running).toBe(true);
     await p;
     expect(started).toBe(true);
+  });
+
+  it('merges pending options with force OR and custom payload merge', async () => {
+    const d1 = deferred();
+    const seen = [];
+    const runner = createJobRunner({
+      mergeOptions: (prev, next) => ({ minDays: Math.max(prev.minDays || 0, next.minDays || 0) }),
+    });
+    const task = async ({ options }) => {
+      seen.push({ ...options });
+      if (seen.length === 1) await d1.promise;
+      return options.minDays;
+    };
+    const p1 = runner.run(task, { minDays: 2 });
+    runner.run(task, { minDays: 5 });
+    runner.run(task, { minDays: 3, force: true });
+    d1.resolve();
+    await p1;
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(seen).toHaveLength(2);
+    expect(seen[1]).toMatchObject({ minDays: 5, force: true });
+  });
+
+  it('resets progress to initial values and isolates listener errors', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const changes = [];
+    const runner = createJobRunner({
+      initialProgress: { message: 'idle', extra: 'keep' },
+      onChange: (progress) => {
+        changes.push(progress);
+        if (changes.length === 1) throw new Error('listener boom');
+      },
+    });
+    const p = runner.run(async ({ setProgress }) => {
+      setProgress({ message: 'working', done: 1, total: 2 });
+      return 'ok';
+    });
+    await expect(p).resolves.toEqual({ ok: true, value: 'ok' });
+    expect(changes[0]).toMatchObject({ running: true, message: 'idle', extra: 'keep' });
+    expect(changes.at(-1)).toMatchObject({ running: false, message: 'working', done: 1, total: 2 });
+    expect(runner.progress).toMatchObject({ running: false, error: null });
+    warn.mockRestore();
+  });
+
+  it('reports activity transitions only when the runner becomes active/inactive', async () => {
+    const states = [];
+    const d1 = deferred();
+    const runner = createJobRunner({ onActivityChange: (active) => states.push(active) });
+    runner.run(async () => d1.promise);
+    runner.run(async () => d1.promise);
+    expect(states).toEqual([true]);
+    d1.resolve();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(states).toEqual([true, false]);
   });
 });

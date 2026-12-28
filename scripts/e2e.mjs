@@ -1,12 +1,13 @@
 import { chromium } from 'playwright-core';
 import { preview } from 'vite';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync } from 'node:fs';
+import { mkdirSync, readdirSync } from 'node:fs';
 import net from 'node:net';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createFixtureState, resolveApiResponse } from '../tests/e2e/fixtureServer.js';
 import * as fixtures from '../tests/e2e/fixtures/index.js';
+import { CHROME_NOT_FOUND_ERROR, resolveChromePath } from './chrome-path.mjs';
 
 const DEFAULT_NOW = '2026-12-23T06:30:00.000Z';
 const screenshotDir = join(process.cwd(), 'test-results');
@@ -38,35 +39,6 @@ function buildTestBundle() {
   runNode([join('scripts', 'generate-sw.mjs')], env);
 }
 
-function chromeCandidates() {
-  if (process.platform === 'win32') {
-    const roots = [
-      process.env.PROGRAMFILES,
-      process.env['PROGRAMFILES(X86)'],
-      process.env.LOCALAPPDATA,
-    ].filter(Boolean);
-    return roots.map((root) => join(root, 'Google', 'Chrome', 'Application', 'chrome.exe'));
-  }
-  if (process.platform === 'darwin') {
-    return [
-      '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-      '/Applications/Chromium.app/Contents/MacOS/Chromium',
-    ];
-  }
-  return [
-    '/usr/bin/google-chrome',
-    '/usr/bin/google-chrome-stable',
-    '/usr/bin/chromium',
-    '/usr/bin/chromium-browser',
-    '/snap/bin/chromium',
-  ];
-}
-
-function resolveChromePath() {
-  if (process.env.CHROME_PATH) return process.env.CHROME_PATH;
-  return chromeCandidates().find((candidate) => existsSync(candidate)) || null;
-}
-
 async function launchBrowser() {
   const executablePath = resolveChromePath();
   const args = ['--no-sandbox', '--disable-dev-shm-usage'];
@@ -74,7 +46,7 @@ async function launchBrowser() {
   try {
     return await chromium.launch({ channel: 'chrome', headless: true, args });
   } catch {
-    throw new Error('Chrome not found. Install Google Chrome or set CHROME_PATH to the browser executable.');
+    throw new Error(CHROME_NOT_FOUND_ERROR);
   }
 }
 

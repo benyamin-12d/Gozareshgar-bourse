@@ -1,18 +1,23 @@
 import wasmUrl from 'wa-sqlite/dist/wa-sqlite-async.wasm?url';
-import { api } from './api.js';
+import { api as defaultApi } from './api.js';
 import { createAppServices } from './app/container.js';
 import { installErrorHandlers } from './app/errorReporting.js';
 import { createInitialState } from './app/initialState.js';
+import { detectIOS } from './app/platform.js';
 import { createStore } from './app/store.js';
 import { createTabCoordinator } from './app/tabCoordinator.js';
 import { DbClient } from './db/client.js';
 import { Repository } from './db/repository.js';
 
-const store = createStore(createInitialState());
+const store = createStore(createInitialState({ isIOS: detectIOS() }));
 const state = store.getState();
-const services = createAppServices({ store, api });
-const { core, session, market, view, actions, maintenance } = services;
-installErrorHandlers({ state, showToast: view.showToast });
+
+let core = null;
+let session = null;
+let market = null;
+let view = null;
+let actions = null;
+let maintenance = null;
 
 const TEST_HOOKS_ENABLED = Boolean(import.meta.env.DEV || import.meta.env.VITE_E2E_HOOKS === '1');
 
@@ -27,7 +32,6 @@ if (typeof window !== 'undefined' && TEST_HOOKS_ENABLED) {
 
 let coordinator = null;
 let started = false;
-let appInitialized = false;
 let activationSeq = 0;
 let currentDeps = {};
 
@@ -52,13 +56,13 @@ function showTabGate(snapshot) {
   gate.hidden = false;
   const appRoot = document.getElementById('app');
   if (appRoot && 'inert' in appRoot) appRoot.inert = true;
-  const takeoverButton = gate.querySelector('[data-tab-action="takeover"]');
+  const takeoverButton = /** @type {HTMLElement|null} */ (gate.querySelector('[data-tab-action="takeover"]'));
   if (takeoverButton) {
     takeoverButton.onclick = () => {
       void coordinator?.requestTakeover?.();
     };
   }
-  const closeButton = gate.querySelector('[data-tab-action="close-tab"]');
+  const closeButton = /** @type {HTMLElement|null} */ (gate.querySelector('[data-tab-action="close-tab"]'));
   if (closeButton) {
     closeButton.onclick = () => {
       window.close();
@@ -88,20 +92,24 @@ function hideTabGate() {
 function deactivateAsFollower() {
   if (state.timer) {
     clearInterval(state.timer);
-    state.timer = null;
   }
-  state.ready = false;
-  state.marketLoading = false;
+  let worker = null;
   try {
-    if (state.queueBackfillWorker) state.queueBackfillWorker.terminate();
+    worker = state.queueBackfillWorker;
+    if (worker) worker.terminate();
   } catch {
     // ignore worker termination errors
   }
-  state.queueBackfillWorker = null;
-  state.queueBackfill = null;
   const db = state.db;
-  state.db = null;
-  state.repo = null;
+  store.setState({
+    timer: null,
+    ready: false,
+    marketLoading: false,
+    queueBackfillWorker: null,
+    queueBackfill: null,
+    db: null,
+    repo: null,
+  });
   if (db) {
     Promise.resolve()
       .then(() => db.close())
@@ -121,28 +129,31 @@ async function initializeApp(deps) {
     await Promise.resolve(db.close?.()).catch(() => {});
     return;
   }
-  state.db = db;
-  state.repo = deps.createRepository ? deps.createRepository(db) : new Repository(db);
-  state.storage = info.storage;
-  state.sqliteVersion = info.sqliteVersion;
-  await state.repo.initializeDefaults();
+  const repo = deps.createRepository ? deps.createRepository(db) : new Repository(db);
+  store.setState({
+    db,
+    repo,
+    storage: info.storage,
+    sqliteVersion: info.sqliteVersion,
+  });
+  await repo.initializeDefaults();
   try {
     if (navigator.storage?.persist) await navigator.storage.persist();
   } catch {
     // Storage persistence is best-effort.
   }
-  state.now = new Date();
-  state.offline = !core.isOnline();
-  state.ui.modal = null;
-  state.ui.sheet = null;
-  state.radarDraft = null;
+  store.setState({ now: new Date(), offline: !core.isOnline() });
+  store.mutate((draft) => {
+    draft.ui.modal = null;
+    draft.ui.sheet = null;
+    draft.radarDraft = null;
+  });
   await session.loadLocalState();
   if (seq !== activationSeq || coordinator?.getState?.().role !== 'leader') return;
-  state.ready = true;
-  appInitialized = true;
+  store.setState({ ready: true });
   view.renderShell();
   view.renderAll();
-  state.marketStatus = core.fallbackLocalStatus(state.now);
+  store.setState({ marketStatus: core.fallbackLocalStatus(state.now) });
   view.startTimers();
   void maintenance.runCacheRetention();
   if (core.isOnline()) {
@@ -154,12 +165,8 @@ async function initializeApp(deps) {
 }
 
 function handleRoleChange(snapshot, _previous, reason) {
-  state.tabRole = snapshot.role;
-  state.tabLeaderPresent = snapshot.leaderPresent;
-  if (!started) {
-    if (snapshot.role === 'follower') showTabGate(snapshot);
-    return;
-  }
+  store.setState({ tabRole: snapshot.role, tabLeaderPresent: snapshot.leaderPresent });
+  if (!started) return;
   if (snapshot.role === 'leader') {
     hideTabGate();
     void (async () => {
@@ -167,7 +174,7 @@ function handleRoleChange(snapshot, _previous, reason) {
         await initializeApp(currentDeps);
       } catch (error) {
         console.error(error);
-        state.fatalError = core.storageErrorMessage(error);
+        store.setState({ fatalError: core.storageErrorMessage(error) });
         view.renderFatalError();
       }
     })();
@@ -182,15 +189,31 @@ function handleRoleChange(snapshot, _previous, reason) {
 }
 
 /**
- * نقطهٔ شروع برنامه (composition root). وابستگی‌های پلتفرم برای تست قابل تزریق‌اند.
+ * نقطهٔ شروع برنامه (composition root). وابستگی‌های قابل تزریق:
+ * `createDbClient`، `createRepository`، `api`، `isOnline` و `coordinator`.
+ * DOM/platform globals (window/document/navigator) در لایهٔ مرورگر استفاده می‌شوند و تزریق نمی‌شوند.
  * @param {{
  *   createDbClient?: () => { init: Function, close?: Function },
  *   createRepository?: (db: any) => any,
+ *   api?: any,
+ *   isOnline?: () => boolean,
  *   coordinator?: any,
  * }} [deps]
  */
 export async function startApp(deps = {}) {
   currentDeps = deps;
+  const services = createAppServices({
+    store,
+    api: deps.api || defaultApi,
+    isOnline: deps.isOnline,
+  });
+  core = services.core;
+  session = services.session;
+  market = services.market;
+  view = services.view;
+  actions = services.actions;
+  maintenance = services.maintenance;
+  installErrorHandlers({ store, state, showToast: view.showToast });
   actions.bindEvents();
   coordinator =
     deps.coordinator ||
@@ -204,8 +227,7 @@ export async function startApp(deps = {}) {
   } catch {
     initial = { role: 'leader', leaderPresent: true };
   }
-  state.tabRole = initial.role;
-  state.tabLeaderPresent = initial.leaderPresent;
+  store.setState({ tabRole: initial.role, tabLeaderPresent: initial.leaderPresent });
   started = true;
   if (initial.role !== 'leader') {
     showTabGate(initial);
@@ -216,9 +238,7 @@ export async function startApp(deps = {}) {
     await initializeApp(deps);
   } catch (error) {
     console.error(error);
-    state.fatalError = core.storageErrorMessage(error);
+    store.setState({ fatalError: core.storageErrorMessage(error) });
     view.renderFatalError();
   }
 }
-
-export { appInitialized };

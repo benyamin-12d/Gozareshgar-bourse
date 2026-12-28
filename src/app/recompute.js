@@ -2,7 +2,7 @@ import { buildSectorPeFallback, detectQueue, enrichStock } from '../domain/metri
 import { evaluateWatchlistReport } from '../conditions/engine.js';
 import { catalogVolumeStat } from '../domain/catalog.js';
 
-export function createRecompute({ state, core }) {
+export function createRecompute({ store, state, core }) {
   const { getSessionDate, getQueueWindow, queueStatsKey, resolveStock, getSessionCloses } = core;
 
   function resolveVolumeStat(stock) {
@@ -51,12 +51,14 @@ export function createRecompute({ state, core }) {
       });
       return { watchlistRow, stock: enriched };
     });
-    state.report = evaluateWatchlistReport({ items, settings: state.settings, toggles: state.toggles });
+    store.setState({
+      report: evaluateWatchlistReport({ items, settings: state.settings, toggles: state.toggles }),
+    });
   }
 
   function recomputeRadar() {
     const fallbackMap = buildSectorPeFallback(state.stocks);
-    state.radarBase = state.stocks.map((stock) => {
+    const radarBase = state.stocks.map((stock) => {
       const info = state.instrumentInfo.get(stock.insCode) || null;
       const sectorCode = String(info?.sectorCode || stock.sectorCode || '');
       return enrichStock(stock, {
@@ -68,12 +70,12 @@ export function createRecompute({ state, core }) {
         settings: state.settings,
       });
     });
-    state.radarDirty = false;
+    store.setState({ radarBase, radarDirty: false });
   }
 
   function recomputeAll() {
     recomputeReport();
-    state.radarDirty = true;
+    store.setState({ radarDirty: true });
     // رادار فقط وقتی فعال/دیده می‌شود محاسبه می‌شود؛ در بارگذاری اول یا وقتی لیست پایه خالی است یک‌بار ساخته می‌شود.
     if (state.view === 'radar' || !Array.isArray(state.radarBase) || state.radarBase.length === 0) {
       recomputeRadar();

@@ -7,12 +7,6 @@ function storageLabel(mode) {
   return 'در حال آماده‌سازی';
 }
 
-function isIOSDevice() {
-  if (typeof navigator === 'undefined') return false;
-  const ua = navigator.userAgent || '';
-  return /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-}
-
 export function renderManageView(state) {
   const rows = state.watchlist;
   const table = rows.length
@@ -80,7 +74,7 @@ export function renderManageView(state) {
       <div>
         <strong>ذخیره‌سازی محلی: ${esc(storageLabel(state.storage))}</strong>
         <span>واچ‌لیست، تنظیمات و هشدارها فقط در SQLite همین دستگاه ذخیره می‌شوند و بین دستگاه‌ها همگام نمی‌شوند. هیچ حسابی لازم نیست.</span>
-        ${isIOSDevice() ? '<span class="ios-note">در iPhone و iPad، حالت مرور خصوصی یا پاک‌کردن داده‌های سایت ممکن است حافظهٔ محلی را پاک کند؛ در صورت نیاز از واچ‌لیست خود یادداشت بردارید.</span>' : ''}
+        ${state.isIOS ? '<span class="ios-note">در iPhone و iPad، حالت مرور خصوصی یا پاک‌کردن داده‌های سایت ممکن است حافظهٔ محلی را پاک کند؛ در صورت نیاز از واچ‌لیست خود یادداشت بردارید.</span>' : ''}
       </div>
     </div>
   </div>`;

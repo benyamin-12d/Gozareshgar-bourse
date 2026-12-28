@@ -39,20 +39,15 @@
     "src/app/jobRunner.js",
     "src/app/renderScheduler.js",
     "src/app/initialState.js",
-    "src/app/services/**/*.js",
-    "src/app/container.js"
-  ],
-  "exclude": [
-    "node_modules",
-    "dist",
-    "coverage",
-    "tests/**",
-    "scripts/**",
-    "src/app.js",
-    "src/main.js",
+    "src/app/platform.js",
+    "src/app/jobConfig.js",
     "src/app/actions.js",
     "src/app/view.js",
     "src/app/contracts.js",
-    "src/ui/**"
-  ]
+    "src/app/services/**/*.js",
+    "src/app/container.js",
+    "src/app.js",
+    "src/main.js"
+  ],
+  "exclude": ["node_modules", "dist", "coverage", "tests/**", "scripts/**", "src/ui/**"]
 }

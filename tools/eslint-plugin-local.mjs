@@ -3,8 +3,64 @@
  * no-floating-promises: flags un-awaited calls to known async functions when they are
  * not wrapped in `void` and do not end with `.catch/.then/.finally`.
  */
+function rootIdentifier(node) {
+  let current = node;
+  for (;;) {
+    if (!current) return null;
+    if (current.type === 'ChainExpression') {
+      current = current.expression;
+      continue;
+    }
+    if (current.type === 'MemberExpression' || current.type === 'OptionalMemberExpression') {
+      current = current.object;
+      continue;
+    }
+    break;
+  }
+  return current?.type === 'Identifier' ? current : null;
+}
+
+const MUTATING_METHODS = new Set(['set', 'add', 'delete', 'clear']);
+
 export default {
   rules: {
+    'no-direct-state-mutation': {
+      meta: {
+        type: 'problem',
+        docs: { description: 'Disallow direct writes to app state outside store/initialState' },
+        schema: [],
+        messages: {
+          direct:
+            'Do not mutate state directly ({{kind}}); use store.setState() or store.mutate((draft) => ...).',
+        },
+      },
+      create(context) {
+        function checkRoot(node, kind) {
+          const root = rootIdentifier(node);
+          if (root?.name === 'state') {
+            context.report({ node, messageId: 'direct', data: { kind } });
+          }
+        }
+        return {
+          AssignmentExpression(node) {
+            checkRoot(node.left, 'assignment');
+          },
+          UpdateExpression(node) {
+            checkRoot(node.argument, 'update');
+          },
+          UnaryExpression(node) {
+            if (node.operator === 'delete') checkRoot(node.argument, 'delete');
+          },
+          CallExpression(node) {
+            const callee = node.callee;
+            if (callee?.type !== 'MemberExpression') return;
+            const property = callee.computed ? null : callee.property?.name;
+            if (!MUTATING_METHODS.has(property)) return;
+            checkRoot(callee.object, `state.${property}()`);
+          },
+        };
+      },
+    },
     'no-floating-promises': {
       meta: {
         type: 'problem',

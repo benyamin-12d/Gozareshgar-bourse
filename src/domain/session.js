@@ -167,9 +167,9 @@ export function collectSessionCloses({ dates = [], closesByDate = null, refDate 
   return closes;
 }
 
-export const DAILY_FRESH_COVERAGE_RATIO = 0.6;
-export const DAILY_PREVIOUS_COVERAGE_RATIO = 0.75;
-export const DAILY_COMPLETENESS_MIN_EXPECTED = 30;
+const DAILY_FRESH_COVERAGE_RATIO = 0.6;
+const DAILY_PREVIOUS_COVERAGE_RATIO = 0.75;
+const DAILY_COMPLETENESS_MIN_EXPECTED = 30;
 
 /**
  * آیا فایل رسمی روزانه به‌قدر کافی کامل است؟

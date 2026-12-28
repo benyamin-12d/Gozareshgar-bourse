@@ -1,10 +1,12 @@
 /**
  * نصب شنونده‌های سراسری خطا برای جلوگیری از صفحهٔ سفید.
  * خطا ثبت می‌شود (برای بخش تشخیص) و یک اعلان غیرمسدودکننده نمایش داده می‌شود.
- * @param {{state: any, showToast: (message: string, tone?: string) => void, target?: any, now?: () => Date}} options
+ * `store` مسیر اصلی نوشتن است؛ `state` فقط برای سازگاری تست‌های قدیمی نگه داشته شده است.
+ * @param {{state?: any, store?: any, showToast: (message: string, tone?: string) => void, target?: any, now?: () => Date}} options
  */
 export function installErrorHandlers({
   state,
+  store,
   showToast,
   target = globalThis.window,
   now = () => new Date(),
@@ -16,11 +18,13 @@ export function installErrorHandlers({
     const message =
       typeof error === 'string' ? error : error?.message || error?.reason?.message || 'خطای ناشناخته';
     const at = now();
-    state.lastInternalError = {
+    const lastInternalError = {
       source,
       message: String(message).slice(0, 500),
       at: at instanceof Date ? at.toISOString() : String(at),
     };
+    if (store?.setState) store.setState({ lastInternalError });
+    else if (state) Object.assign(state, { lastInternalError });
     const stamp = at instanceof Date ? at.getTime() : Date.now();
     if (message === lastNotified.message && stamp - lastNotified.at < 5000) return;
     lastNotified = { message, at: stamp };

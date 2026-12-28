@@ -10,17 +10,17 @@ export function getBasisPrice(stock, priceBasis = 'last') {
   return last || close || yesterday || 0;
 }
 
-export function computeChangePct(basisPrice, priceYesterday) {
+function computeChangePct(basisPrice, priceYesterday) {
   if (!(basisPrice > 0) || !(priceYesterday > 0)) return null;
   return (basisPrice / priceYesterday - 1) * 100;
 }
 
-export function computePeGap(pe, sectorPe) {
+function computePeGap(pe, sectorPe) {
   if (!(pe > 0) || !(sectorPe > 0)) return null;
   return (pe / sectorPe - 1) * 100;
 }
 
-export function median(values) {
+function median(values) {
   const numbers = values.filter((value) => isValidNumber(value)).sort((a, b) => a - b);
   if (numbers.length === 0) return null;
   const middle = Math.floor(numbers.length / 2);
@@ -117,7 +117,7 @@ export function detectQueue(stock, info = null) {
   return base;
 }
 
-export function computeVolumeSurge(volume, avgVolume) {
+function computeVolumeSurge(volume, avgVolume) {
   if (!(avgVolume > 0) || !isValidNumber(volume)) return null;
   return (volume / avgVolume - 1) * 100;
 }
@@ -198,7 +198,7 @@ export function summarizeFlow(records, days, dominancePct = DEFAULT_FLOW_DOMINAN
   };
 }
 
-export function resolveSectorPe({ info, sectorEntry, sectorFallback }) {
+function resolveSectorPe({ info, sectorEntry, sectorFallback }) {
   if (info?.sectorPE > 0) {
     return { sectorPe: info.sectorPE, estimated: false, source: 'direct' };
   }

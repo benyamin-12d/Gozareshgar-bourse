@@ -39,7 +39,8 @@ npm run preview    # سرو ساخت تولیدی روی http://localhost:4173
 | `npm run lint` | ESLint 9 (شامل قواعد معماری و floating promises) |
 | `npm run format` / `format:check` | Prettier |
 | `npm run typecheck` | `tsc --noEmit` با `checkJs` افزایشی |
-| `npm run check` | lint + format:check + typecheck + test |
+| `npm run check:exports` | بررسی exportهای نام‌دار بدون مصرف در `src` (`scripts/check-unused-exports.mjs`) |
+| `npm run check` | lint + format:check + typecheck + test + check:exports |
 | `npm run smoke` | اسموک دستی علیه `APP_URL` (نیازمند build با `VITE_E2E_HOOKS=1`) |
 | `npm run size` | بررسی بودجهٔ حجم بسته (JS gzip ≤ 180KB، CSS gzip ≤ 45KB) |
 | `npm run icons` | بازتولید آیکون‌ها |
@@ -50,25 +51,28 @@ npm run preview    # سرو ساخت تولیدی روی http://localhost:4173
 index.html, manifest.webmanifest, sw? (تولید در dist/sw.js)
 src/
   main.js                 # ثبت SW + بنر به‌روزرسانی + startApp
-  app.js                  # composition root نازک (< ۱۰۰ خط) + gate چندتب
+  app.js                  # composition root نازک + gate چندتب + تزریق وابستگی startApp
   config.js               # API_CONFIG و APP_INFO
   api.js                  # تنها ماژول مجاز به fetch؛ صف هم‌زمانی/retry/429
   types.js, env.d.ts      # typedefهای JSDoc
   app/
-    store.js              # store سبک با subscribe
-    initialState.js       # shape کامل state
+    store.js              # state پایدار + setState/mutate/update/subscribe
+    initialState.js       # shape کامل state (از جمله isIOS)
+    platform.js           # detectIOS در لایهٔ app
     core.js               # helperهای مشترک (زمان، session date، resolve)
     recompute.js          # محاسبهٔ report و radar
     jobRunner.js          # single-flight، cooldown/backoff، pending rerun، progress
+    jobConfig.js          # ثابت‌های frozen زمان‌بندی/cooldown jobها
     renderScheduler.js    # ادغام rAF و تعویق هنگام باز بودن overlay
-    tabCoordinator.js     # Web Locks + BroadcastChannel برای تک‌نویسنده
+    tabCoordinator.js     # Web Locks + BroadcastChannel برای تک‌نویسنده (با pagehide/pageshow)
     focusManager.js       # focus trap، inert پس‌زمینه، بازگشت فوکوس
     swUpdate.js           # reducer/کنترلر به‌روزرسانی SW
-    errorReporting.js     # مدیریت خطاهای سراسری بدون صفحهٔ سفید
+    errorReporting.js     # مدیریت خطاهای سراسری بدون صفحهٔ سفید (نوشتن در store)
     diagnostics.js        # خلاصهٔ تشخیص و متن قابل کپی
-    container.js          # سیم‌کشی سرویس‌ها
+    contracts.js          # قرارداد factoryها و تزریق وابستگی (مستند)
+    container.js          # سیم‌کشی سرویس‌ها (store/state به همهٔ factoryها)
     services/             # market, session, catalog, watchlist, sector, volume, queue, maintenance
-    view.js, actions.js   # رندر و رویدادهای DOM
+    view.js, actions.js   # رندر (با renderScheduler) و رویدادهای DOM (نوشتن state با store)
   db/                     # worker.js, client.js, repository.js, migrations.js, migrate.js, sql.js
   domain/                 # منطق خالص: normalize, marketTime, session, metrics, catalog,
                           # queueHistory, volumeHistory, change, backup, watchlistValidation
@@ -78,20 +82,24 @@ src/
   workers/                # queueBackfillWorker.js + backfillRpcHost.js (RPC به صف API)
 scripts/
   generate-sw.mjs + sw-template.mjs   # سیاست SW و نسخهٔ هش محتوا
+  chrome-path.mjs                     # تشخیص مشترک Chrome برای E2E و smoke
+  check-unused-exports.mjs            # بررسی exportهای بدون مصرف
   e2e.mjs, e2e-live.mjs, smoke.mjs, check-bundle.mjs
 tests/
-  unit/DB (Vitest), fixtures (tests/e2e/fixtures), helpers/sqliteTestAdapter.js
-  e2e/scenarios/*.mjs
+  unit/DB (Vitest), fixtures (tests/e2e/fixtures), helpers/domStubs.js, helpers/sqliteTestAdapter.js
+  testهای سرویس/عملکرد، e2e/scenarios/*.mjs
 deploy/_headers.example
 ```
 
 قواعد معماری (توسط ESLint اعمال می‌شوند):
-- `domain/`، `conditions/registry.js`، `utils/` نباید `ui/`، `app/`، `db/` یا `api.js` را import کنند و به DOM دسترسی ندارند.
-- `ui/` نباید `api.js`، `db/`، `app/` یا `workers/` را import کند.
-- فقط `src/api.js` مجاز به فراخوانی `fetch` برای TSETMC است؛ worker بک‌فیل از طریق پیام RPC و `api.requestUrl` (با صف/retry/cooldown) درخواست می‌زند.
+- `domain/`، `conditions/` و `utils/` نباید `ui/`، `app/`، `db/` یا `api.js` را import کنند و به هیچ global مرورگر/پلتفرم (`document`، `window`، `navigator`، `fetch`، `setTimeout`، `URL`، `localStorage` و ...) دسترسی ندارند (`no-restricted-globals`).
+- `ui/` نباید `api.js`، `db/`، `app/` یا `workers/` را import کند و به globalهای مرورگر/پلتفرم دسترسی ندارد؛ UI فقط قالب رشته‌ای برمی‌گرداند و اطلاعات پلتفرم (مثل `isIOS`) از state می‌آید.
+- فقط `src/api.js` مجاز به فراخوانی `fetch` (و استفاده از `navigator`) برای TSETMC است؛ worker بک‌فیل از طریق پیام RPC و `api.requestUrl` (با صف/retry/cooldown) درخواست می‌زند.
 - سرویس‌ها فقط از dependency تزریق‌شده استفاده می‌کنند و نباید `app.js`/`ui`/`db` را مستقیم import کنند.
+- نوشتن state فقط از طریق `store.setState(...)` یا `store.mutate((draft) => ...)` مجاز است؛ انتساب مستقیم `state.x =` و تغییر مجموعه‌های تودرتو با قاعدهٔ `local/no-direct-state-mutation` در `src/app/**` و `src/app.js` ممنوع است (فایل‌های `store.js` و `initialState.js` مستثنا هستند).
 - استفاده از `localStorage`/`sessionStorage` در `src/` ممنوع است.
 - فقط `app/` و `main.js` به DOM دسترسی دارند.
+- زمان‌بندی/cooldown jobها در `jobConfig.js` تعریف می‌شود؛ jobهای کاتالوگ/واچ‌لیست/صنعت/حجم/تاریخ‌های معاملاتی از `jobRunner` استفاده می‌کنند و `view.js` رندر را با `renderScheduler` ادغام می‌کند.
 
 ## ذخیره‌سازی و طرح پایگاه داده (نسخهٔ ۴)
 
@@ -148,8 +156,9 @@ deploy/_headers.example
 - نشانی API: متغیر محیطی `VITE_API_BASE_URL` (پیش‌فرض `https://cdn.tsetmc.com/api`) یا ویرایش `API_CONFIG` در `src/config.js`. مقادیر timeout/هم‌زمانی/retry/cooldown نیز همان‌جاست.
 - **hook تست**: `window.__bourseTest` فقط وقتی `import.meta.env.DEV` یا `VITE_E2E_HOOKS=1` باشد ساخته می‌شود. build تولیدی عادی این رشته‌ها را ندارد (CI با grep بررسی می‌کند).
 - برای ساخت بستهٔ E2E: `VITE_E2E_HOOKS=1 npx vite build && node scripts/generate-sw.mjs`.
-- `npm run test:e2e` خودش build تستی را می‌سازد، `vite preview` را روی پورت آزاد اجرا می‌کند و با Chrome سیستمی (`CHROME_PATH` → مسیرهای سیستمی → `channel: 'chrome'`) سناریوها را با fixtureهای ثابت اجرا می‌کند؛ هیچ درخواست واقعی TSETMC انجام نمی‌شود.
+- `npm run test:e2e` خودش build تستی را می‌سازد، `vite preview` را روی پورت آزاد اجرا می‌کند و با Chrome سیستمی (`CHROME_PATH` → مسیرهای سیستمی هر OS → `channel: 'chrome'`) سناریوها را با fixtureهای ثابت اجرا می‌کند؛ هیچ درخواست واقعی TSETMC انجام نمی‌شود. تشخیص مسیر Chrome در `scripts/chrome-path.mjs` بین E2E و smoke مشترک است (در `smoke.mjs` هیچ مسیر hardcode وجود ندارد).
 - `allowedHosts: true` در Vite فقط برای راحتی تست روی شبکهٔ محلی است؛ در شبکه‌های نامطمئن آن را محدود کنید.
+- در CI ابتدا build تولیدی ساخته می‌شود و بررسی hook/license و بودجهٔ حجم (`npm run size`) **قبل از** E2E (که build تستی می‌سازد) اجرا می‌شود؛ `check:exports` نیز در CI و `npm run check` هست.
 
 ## استقرار و امنیت
 
@@ -159,9 +168,12 @@ deploy/_headers.example
 
 ## آزمون‌ها و کیفیت
 
-- **واحد/DB**: Vitest با `node:sqlite` واقعی برای مایگریشن‌ها و Repository؛ سرویس‌ها با API fixture و DOM stub تست می‌شوند؛ پوشش با آستانه‌های سراسری (خطوط ≥ ۷۰٪، statements ≥ ۷۰٪، branch ≥ ۶۰٪) و آستانه‌های بالاتر برای `domain`/`conditions`/`utils`/`repository`/`migrations`/`sql`.
+- **واحد/DB**: Vitest با `node:sqlite` واقعی برای مایگریشن‌ها و Repository؛ سرویس‌ها و actionها با API fixture و DOM stub سبک (`tests/helpers/domStubs.js`) بدون jsdom تست می‌شوند؛ پوشش با آستانه‌های سراسری (خطوط ≥ ۷۰٪، statements ≥ ۷۰٪، branch ≥ ۶۰٪، functions ≥ ۶۰٪) و آستانه‌های بالاتر برای `domain`/`conditions`/`utils`/`repository`/`migrations`/`sql`، `actions.js` (خطوط ≥ ۶۰٪) و `queueService`/`marketService`/`watchlistService` (هرکدام خطوط ≥ ۷۵٪) در `vitest.config.js` اعمال می‌شود.
+- **تایپ‌چک**: `tsc --noEmit` ماژول‌های app (از جمله `app.js`، `main.js`، `actions.js`، `view.js`، `contracts.js`، `platform.js`، `jobConfig.js` و سرویس‌ها) را پوشش می‌دهد؛ `src/ui/**` عمداً فعلاً از typecheck خارج است (مهاجرت تدریجی UI) و این استثنا در `tsconfig.json`/همین مستند ذکر شده است. در فایل‌های پوشش‌داده‌شده هیچ `@ts-ignore`/`@ts-expect-error`/`@ts-nocheck` وجود ندارد.
+- **fixtureها**: fixtureهای E2E در `tests/e2e/fixtures/` قرار دارند (انحراف عمدی از مسیر اصلی spec یعنی `tests/fixtures/`) و قرارداد آن‌ها در `tests/e2e/fixtures/README.md` است.
 - **E2E قطعی**: سناریوها در `tests/e2e/scenarios/`: بازار باز، جلسهٔ بسته، fallback اطلاعات پایانی، جلسهٔ کهنه، کاتالوگ متوقف‌ها، بک‌فیل صف + سقف هم‌زمانی ۳، بازیابی ۴۲۹، ذخیره/بازیابی تنظیمات و پشتیبان، چند تب، آفلاین از SW، دسترسی‌پذیری با axe (صفر تخلف serious/critical در ۳۶۰ و ۳۹۰ پیکسل) و ناوبری کیبورد.
 - **اسموک زنده (اختیاری)**: `npm run test:e2e:live` با `APP_URL` به سروری که با `VITE_E2E_HOOKS=1` build شده اشاره می‌کند؛ غیرمسدودکننده و برای بررسی CORS/دادهٔ واقعی.
+- **بررسی exportها**: `npm run check:exports` با Node built-ins هر export نام‌دار بدون import در `src` را گزارش می‌کند (default exportها فعلاً نادیده گرفته می‌شوند؛ جزئیات heuristic در `scripts/check-unused-exports.mjs`).
 
 ## محدودیت‌های شناخته‌شده
 

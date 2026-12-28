@@ -5,8 +5,6 @@
  */
 import { API_CONFIG } from './config.js';
 
-export { API_CONFIG };
-
 export class ApiError extends Error {
   /**
    * @param {string} message
@@ -45,7 +43,7 @@ const ENDPOINTS = {
     `/MarketData/GetStaticThreshold/${encodeURIComponent(insCode)}/${encodeURIComponent(date)}`,
 };
 
-export const TOTAL_MARKET_INDEX_INS_CODE = '32097828799138957';
+const TOTAL_MARKET_INDEX_INS_CODE = '32097828799138957';
 
 export function buildApiUrl(path, baseUrl = API_CONFIG.BASE_URL) {
   const base = String(baseUrl).replace(/\/+$/, '');
@@ -322,10 +320,6 @@ export function createApiClient({
 }
 
 export const api = createApiClient();
-
-export function apiGet(path, options) {
-  return api.requestUrl(path, options);
-}
 
 export function testDirectConnection() {
   return api.testDirectConnection();

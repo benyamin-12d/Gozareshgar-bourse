@@ -33,6 +33,60 @@ const browserAndWorker = {
 
 const nodeFiles = ['scripts/**/*.mjs', 'tests/**/*.js', 'tests/**/*.mjs', 'tools/**/*.mjs', '*.config.js'];
 
+const BLOCKED_PLATFORM_GLOBALS = [
+  'window',
+  'document',
+  'navigator',
+  'location',
+  'history',
+  'localStorage',
+  'sessionStorage',
+  'indexedDB',
+  'caches',
+  'requestAnimationFrame',
+  'cancelAnimationFrame',
+  'HTMLElement',
+  'Element',
+  'Node',
+  'Event',
+  'CustomEvent',
+  'Worker',
+  'BroadcastChannel',
+  'XMLHttpRequest',
+  'WebSocket',
+  'FileReader',
+  'Blob',
+  'URL',
+  'URLSearchParams',
+  'fetch',
+  'setTimeout',
+  'setInterval',
+  'clearTimeout',
+  'clearInterval',
+  'performance',
+  'serviceWorker',
+];
+
+function restrictedGlobals(message) {
+  return [
+    'error',
+    ...BLOCKED_PLATFORM_GLOBALS.map((name) => ({
+      name,
+      message:
+        name === 'localStorage'
+          ? 'Do not store app data in localStorage (spec §2).'
+          : name === 'sessionStorage'
+            ? 'Do not store app data in sessionStorage (spec §2).'
+            : message,
+    })),
+  ];
+}
+
+const PURE_GLOBALS_MESSAGE =
+  'Pure modules (domain/utils/conditions) must not access browser/platform globals; pass values via parameters.';
+const UI_GLOBALS_MESSAGE =
+  'UI modules must stay string-template pure; DOM/platform access belongs in src/app/.';
+
 const noRestrictedForDomain = {
   patterns: [
     {
@@ -95,12 +149,23 @@ export default [
     },
   },
   {
-    files: ['src/domain/**/*.js', 'src/utils/**/*.js', 'src/conditions/registry.js'],
+    files: ['src/**/*.js'],
+    rules: {
+      'no-restricted-globals': [
+        'error',
+        { name: 'localStorage', message: 'Do not store app data in localStorage (spec §2).' },
+        { name: 'sessionStorage', message: 'Do not store app data in sessionStorage (spec §2).' },
+      ],
+    },
+  },
+  {
+    files: ['src/domain/**/*.js', 'src/utils/**/*.js', 'src/conditions/**/*.js'],
     languageOptions: {
       globals: { ...globals.es2024 },
     },
     rules: {
       'no-restricted-imports': ['error', noRestrictedForDomain],
+      'no-restricted-globals': restrictedGlobals(PURE_GLOBALS_MESSAGE),
       'no-undef': ['error', { typeof: false }],
     },
   },
@@ -111,6 +176,7 @@ export default [
     },
     rules: {
       'no-restricted-imports': ['error', noRestrictedForDomain],
+      'no-restricted-globals': restrictedGlobals(PURE_GLOBALS_MESSAGE),
     },
   },
   {
@@ -120,6 +186,7 @@ export default [
     },
     rules: {
       'no-restricted-imports': ['error', noRestrictedForUi],
+      'no-restricted-globals': restrictedGlobals(UI_GLOBALS_MESSAGE),
       'no-undef': 'error',
     },
   },
@@ -143,16 +210,6 @@ export default [
     },
   },
   {
-    files: ['src/**/*.js'],
-    rules: {
-      'no-restricted-globals': [
-        'error',
-        { name: 'localStorage', message: 'Do not store app data in localStorage (spec §2).' },
-        { name: 'sessionStorage', message: 'Do not store app data in sessionStorage (spec §2).' },
-      ],
-    },
-  },
-  {
     files: ['src/app/services/**/*.js'],
     rules: {
       'no-restricted-imports': [
@@ -166,6 +223,13 @@ export default [
           ],
         },
       ],
+    },
+  },
+  {
+    files: ['src/app/**/*.js', 'src/app.js'],
+    ignores: ['src/app/store.js', 'src/app/initialState.js'],
+    rules: {
+      'local/no-direct-state-mutation': 'error',
     },
   },
   {

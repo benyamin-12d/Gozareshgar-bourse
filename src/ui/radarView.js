@@ -22,7 +22,7 @@ function gapMarkup(gap) {
   return `<strong class="${cls}">${formatPercent(gap, { signed: true, digits: 2 })}</strong><span class="sub">${relation} از صنعت</span>`;
 }
 
-export function describeAppliedRadarState(state, sectorLabels = null) {
+function describeAppliedRadarState(state, sectorLabels = null) {
   const chips = [];
   const filters = state.radarState?.filters;
   if (filters) {

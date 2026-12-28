@@ -19,15 +19,17 @@ import { createViewService } from './view.js';
  */
 /**
  * @param {{store: any, api?: any, createWorker?: () => any, isOnline?: () => boolean}} options
+ * @returns {Record<string, any>}
  */
 export function createAppServices({ store, api = defaultApi, createWorker, isOnline }) {
   const state = store.getState();
-  const core = createCore({ state, isOnline });
-  const recompute = createRecompute({ state, core });
+  const core = createCore({ store, state, isOnline });
+  const recompute = createRecompute({ store, state, core });
   /** @type {Record<string, any>} */
   const svc = {};
 
   const catalog = createCatalogService({
+    store,
     state,
     api,
     runPool: core.runPool,
@@ -43,6 +45,7 @@ export function createAppServices({ store, api = defaultApi, createWorker, isOnl
   svc.catalog = catalog;
 
   const session = createSessionService({
+    store,
     state,
     api,
     runPool: core.runPool,
@@ -61,6 +64,7 @@ export function createAppServices({ store, api = defaultApi, createWorker, isOnl
   svc.session = session;
 
   const watchlist = createWatchlistService({
+    store,
     state,
     api,
     toPersianErrorMessage,
@@ -87,6 +91,7 @@ export function createAppServices({ store, api = defaultApi, createWorker, isOnl
   svc.watchlist = watchlist;
 
   const queue = createQueueService({
+    store,
     state,
     api,
     isOnline: core.isOnline,
@@ -102,10 +107,15 @@ export function createAppServices({ store, api = defaultApi, createWorker, isOnl
     renderQueueHistoryControl,
     createWorker,
     canUseWorker: createWorker ? () => true : undefined,
+    queueBackfillUrls:
+      typeof api.queueBackfillUrls === 'function'
+        ? (insCode, date) => api.queueBackfillUrls(insCode, date)
+        : undefined,
   });
   svc.queue = queue;
 
   const sector = createSectorService({
+    store,
     state,
     api,
     runPool: core.runPool,
@@ -119,6 +129,7 @@ export function createAppServices({ store, api = defaultApi, createWorker, isOnl
   svc.sector = sector;
 
   const volume = createVolumeService({
+    store,
     state,
     api,
     runPool: core.runPool,
@@ -133,6 +144,7 @@ export function createAppServices({ store, api = defaultApi, createWorker, isOnl
   svc.volume = volume;
 
   const view = createViewService({
+    store,
     state,
     isOnline: core.isOnline,
     fallbackLocalStatus: core.fallbackLocalStatus,
@@ -147,6 +159,7 @@ export function createAppServices({ store, api = defaultApi, createWorker, isOnl
   svc.view = view;
 
   const market = createMarketService({
+    store,
     state,
     api,
     isOnline: core.isOnline,
@@ -179,6 +192,7 @@ export function createAppServices({ store, api = defaultApi, createWorker, isOnl
   svc.market = market;
 
   const actions = createActionsService({
+    store,
     state,
     storageErrorMessage: core.storageErrorMessage,
     resolveStock: core.resolveStock,
@@ -198,13 +212,14 @@ export function createAppServices({ store, api = defaultApi, createWorker, isOnl
     maybeRetryOfficialDaily: session.maybeRetryOfficialDaily,
     maybeAutoRefresh: view.maybeAutoRefresh,
     kickWatchlistJob: watchlist.kickWatchlistJob,
+    resetWatchlistCooldown: watchlist.resetWatchlistCooldown,
     kickVolumeJob: volume.kickVolumeJob,
     startQueueBackfill: queue.startQueueBackfill,
     cancelQueueBackfill: queue.cancelQueueBackfill,
   });
   svc.actions = actions;
 
-  const maintenance = createMaintenanceService({ state });
+  const maintenance = createMaintenanceService({ store, state });
   svc.maintenance = maintenance;
 
   return { store, state, core, recompute, ...svc };

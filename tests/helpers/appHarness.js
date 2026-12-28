@@ -4,34 +4,38 @@ import { createInitialState } from '../../src/app/initialState.js';
 import { createStore } from '../../src/app/store.js';
 import { Repository } from '../../src/db/repository.js';
 import { createFixtureState, resolveApiResponse } from '../e2e/fixtureServer.js';
+import { createDomEnvironment } from './domStubs.js';
 import { NodeSqliteAdapter } from './sqliteTestAdapter.js';
 
-let domInstalled = false;
+let domEnv = null;
 
-export function installDomStubs() {
-  if (domInstalled) return;
-  domInstalled = true;
-  const noop = () => {};
-  const classList = { toggle: noop, add: noop, remove: noop };
-  globalThis.document = {
-    getElementById: () => null,
-    querySelector: () => null,
-    querySelectorAll: () => [],
-    addEventListener: noop,
-    documentElement: { classList },
-    body: { classList },
-    visibilityState: 'visible',
-  };
-  globalThis.window = {
-    scrollTo: noop,
-    addEventListener: noop,
-    location: { search: '', reload: noop },
-  };
-  globalThis.requestAnimationFrame = (callback) => {
-    callback();
-    return 1;
-  };
-  globalThis.cancelAnimationFrame = noop;
+/**
+ * Install fake DOM globals. Reuses the current environment when called with no options.
+ * Pass `elements`/`force` to replace it (used by action-handler unit tests).
+ * @param {Parameters<typeof createDomEnvironment>[0] & {force?: boolean}} [options]
+ */
+export function installDomStubs(options = {}) {
+  const { force = false, ...envOptions } = options;
+  const hasOptions = force || Object.keys(envOptions).length > 0;
+  if (domEnv && !hasOptions) return domEnv;
+  if (domEnv) {
+    domEnv.restore();
+    domEnv = null;
+  }
+  domEnv = createDomEnvironment(envOptions);
+  domEnv.install();
+  return domEnv;
+}
+
+export function getDomStubs() {
+  return domEnv;
+}
+
+export function resetDomStubs() {
+  if (domEnv) {
+    domEnv.restore();
+    domEnv = null;
+  }
 }
 
 /**

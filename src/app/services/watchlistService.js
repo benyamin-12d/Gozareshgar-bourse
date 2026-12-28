@@ -6,11 +6,14 @@ import {
   normalizeInstrumentInfo,
   normalizePriceHistory,
 } from '../../domain/normalize.js';
+import { createJobRunner } from '../jobRunner.js';
+import { WATCHLIST_JOB } from '../jobConfig.js';
 
 const MAX_PRICE_HISTORY_ROWS = 120;
 
 export function createWatchlistService(deps) {
   const {
+    store,
     state,
     api,
     toPersianErrorMessage,
@@ -34,21 +37,49 @@ export function createWatchlistService(deps) {
     updateJobStatus,
   } = deps;
 
+  const runner = createJobRunner({
+    name: 'watchlist',
+    failureCooldownMs: WATCHLIST_JOB.failureCooldownMs,
+    initialProgress: { running: false, done: 0, total: 0, message: '', error: null },
+    onChange: (progress) => {
+      store.setState({
+        watchlistJob: {
+          running: progress.running,
+          done: progress.done,
+          total: progress.total,
+          message: progress.message || '',
+          error: progress.error,
+        },
+      });
+      updateJobStatus();
+    },
+    onActivityChange: (active) => {
+      if (!active) store.setState({ jobs: { ...state.jobs, watchlist: null } });
+    },
+  });
+
   async function resolveWatchlistIdentity() {
     for (const row of state.watchlist) {
       const stock = resolveStock(row);
       if (!stock) continue;
       if (row.ins_code !== stock.insCode || row.name !== stock.name) {
-        row.ins_code = stock.insCode;
-        row.name = stock.name;
+        store.mutate((draft) => {
+          const target = draft.watchlist.find((item) => item.id === row.id);
+          if (target) {
+            target.ins_code = stock.insCode;
+            target.name = stock.name;
+          }
+        });
         await state.repo.updateWatchlistIdentity(row.id, { insCode: stock.insCode, name: stock.name });
       }
     }
   }
 
   async function loadDerivedData() {
-    state.queueStats.clear();
-    state.queueCoverage.clear();
+    store.mutate((draft) => {
+      draft.queueStats.clear();
+      draft.queueCoverage.clear();
+    });
     const sessionDate = getSessionDate();
     const window = getQueueWindow(sessionDate);
     for (const row of state.watchlist) {
@@ -61,26 +92,38 @@ export function createWatchlistService(deps) {
         for (const date of window.dates) {
           if (cachedDates.has(Number(date))) cached += 1;
         }
-        state.queueCoverage.set(code, {
-          total: window.total,
-          cached,
-          missing: window.total - cached,
+        store.mutate((draft) => {
+          draft.queueCoverage.set(code, {
+            total: window.total,
+            cached,
+            missing: window.total - cached,
+          });
         });
       } else {
-        state.queueCoverage.set(code, { total: 0, cached: 0, missing: 0 });
+        store.mutate((draft) => {
+          draft.queueCoverage.set(code, { total: 0, cached: 0, missing: 0 });
+        });
       }
       const info = state.instrumentInfo.get(stock.insCode) || null;
       const queue = detectQueue(stock, info);
       if (!queue.active) continue;
       if (window.total === 0 || window.startDate === null) {
-        state.queueStats.set(queueStatsKey(code, queue.side, sessionDate, null), { avgVolume: 0, count: 0 });
+        store.mutate((draft) => {
+          draft.queueStats.set(queueStatsKey(code, queue.side, sessionDate, null), {
+            avgVolume: 0,
+            count: 0,
+          });
+        });
         continue;
       }
       const key = queueStatsKey(code, queue.side, sessionDate, window.startDate);
       const stats = await state.repo.getQueueStats(code, queue.side, sessionDate, window.startDate);
-      state.queueStats.set(key, stats);
+      store.mutate((draft) => {
+        draft.queueStats.set(key, stats);
+      });
     }
   }
+
   function watchlistNeedsWork() {
     if (!state.watchlist.length || !state.stocks.length) return false;
     const sessionDate = getServerTradeDate() || getTehranCompact(state.now);
@@ -99,61 +142,86 @@ export function createWatchlistService(deps) {
       return false;
     });
   }
-  function kickWatchlistJob({ force = false } = {}) {
+
+  function resetWatchlistCooldown() {
+    runner.resetCooldown();
+  }
+
+  function createWatchlistTask() {
+    return async (ctx) => {
+      const force = Boolean(ctx.options.force);
+      if (!state.ready || !state.repo || !isOnline()) return 'skipped';
+      if (!state.watchlist.length || !state.stocks.length) return 'skipped';
+      if (!force && !watchlistNeedsWork()) return 'skipped';
+      try {
+        const lastError = await runWatchlistJobInternal(force, ctx);
+        ctx.setProgress({ message: '' });
+        if (lastError) {
+          const error = new Error(lastError);
+          /** @type {any} */ (error).preserveWatchlistError = true;
+          throw error;
+        }
+      } catch (error) {
+        ctx.setProgress({ message: '' });
+        if (!(/** @type {any} */ (error)?.preserveWatchlistError)) {
+          const message = toPersianErrorMessage(error);
+          store.mutate((draft) => {
+            draft.derivedErrors.watchlist = message;
+          });
+          throw new Error(message);
+        }
+        throw error;
+      }
+      return 'ok';
+    };
+  }
+
+  function kickWatchlistJob({ force = false, resetCooldown = false } = {}) {
+    if (resetCooldown) resetWatchlistCooldown();
     if (state.jobs.watchlist) {
-      state.watchlistRecheckPending = true;
+      runner.run(createWatchlistTask(), { force });
       return state.jobs.watchlist;
     }
+    if (runner.running) return Promise.resolve();
     if (!state.ready || !state.repo || !isOnline()) return Promise.resolve();
     if (!state.watchlist.length || !state.stocks.length) return Promise.resolve();
-    if (!force && state.watchlistBackoffUntil > Date.now()) return Promise.resolve();
     if (!force && !watchlistNeedsWork()) return Promise.resolve();
 
-    const job = runWatchlistJob(force)
-      .catch((error) => {
-        const message = toPersianErrorMessage(error);
-        state.watchlistBackoffUntil = Date.now() + 60 * 1000;
-        state.derivedErrors.watchlist = message;
-        state.watchlistJob = { ...state.watchlistJob, running: false, error: message };
-        updateJobStatus();
-      })
-      .finally(() => {
-        state.jobs.watchlist = null;
-        const pending = state.watchlistRecheckPending;
-        state.watchlistRecheckPending = false;
-        if (pending && isOnline() && state.ready) void kickWatchlistJob({ force: false });
-      });
-    state.jobs.watchlist = job;
+    const job = runner.run(createWatchlistTask(), { force });
+    if (runner.running) {
+      store.setState({ jobs: { ...state.jobs, watchlist: job } });
+    }
     return job;
   }
 
-  async function runWatchlistJob(force) {
+  async function runWatchlistJobInternal(force, progress) {
     const rows = state.watchlist
       .map((row) => ({ row, stock: resolveStock(row) }))
       .filter((item) => item.stock);
-    if (!rows.length) return;
+    if (!rows.length) return null;
 
     const total = rows.length * 2;
-    state.watchlistJob = {
-      running: true,
+    store.mutate((draft) => {
+      draft.derivedErrors.watchlist = null;
+    });
+    progress.setProgress({
       done: 0,
       total,
       message: 'در حال دریافت اطلاعات سهم‌ها و P/E صنعت…',
       error: null,
-    };
-    state.derivedErrors.watchlist = null;
-    updateJobStatus();
+    });
 
     let done = 0;
     let lastError = null;
     const bump = (phase) => {
       done += 1;
-      state.watchlistJob.done = done;
-      state.watchlistJob.message =
-        phase === 'info'
-          ? 'در حال دریافت اطلاعات سهم‌ها و P/E صنعت…'
-          : 'در حال دریافت سرانهٔ حقیقی و تاریخچهٔ قیمت…';
-      updateJobStatus();
+      progress.setProgress({
+        done,
+        message:
+          phase === 'info'
+            ? 'در حال دریافت اطلاعات سهم‌ها و P/E صنعت…'
+            : 'در حال دریافت سرانهٔ حقیقی و تاریخچهٔ قیمت…',
+      });
     };
 
     try {
@@ -172,7 +240,9 @@ export function createWatchlistService(deps) {
           if (info) {
             const nowIso = new Date().toISOString();
             info.updatedAt = nowIso;
-            state.instrumentInfo.set(insCode, info);
+            store.mutate((draft) => {
+              draft.instrumentInfo.set(insCode, info);
+            });
             await state.repo.setInstrumentInfoCache(insCode, info);
             const sectorCode = String(info.sectorCode || stock.sectorCode || '');
             if (sectorCode && info.sectorPE > 0) {
@@ -225,11 +295,14 @@ export function createWatchlistService(deps) {
             }
           }
           const nowIso = await state.repo.setFlowCache(insCode, Number(sessionDate), records);
-          state.flowCache.set(insCode, {
+          const entry = {
             tradeDate: Number(sessionDate),
             records,
             fetchedAt: nowIso,
             updatedAt: nowIso,
+          };
+          store.mutate((draft) => {
+            draft.flowCache.set(insCode, entry);
           });
         } catch (error) {
           lastError = toPersianErrorMessage(error);
@@ -244,7 +317,10 @@ export function createWatchlistService(deps) {
             const payload = await api.getPriceHistory(insCode);
             const priceRows = normalizePriceHistory(payload).slice(0, MAX_PRICE_HISTORY_ROWS);
             const nowIso = await state.repo.setPriceHistoryCache(insCode, priceRows);
-            state.priceCache.set(insCode, { rows: priceRows, updatedAt: nowIso });
+            const entry = { rows: priceRows, updatedAt: nowIso };
+            store.mutate((draft) => {
+              draft.priceCache.set(insCode, entry);
+            });
           }
         } catch (error) {
           lastError = toPersianErrorMessage(error);
@@ -254,18 +330,10 @@ export function createWatchlistService(deps) {
       bump('analysis');
     });
 
-    state.watchlistJob = {
-      running: false,
-      done,
-      total,
-      message: '',
-      error: lastError,
-    };
     if (lastError) {
-      state.watchlistBackoffUntil = Date.now() + 60 * 1000;
-      state.derivedErrors.watchlist = `برخی اطلاعات تکمیلی واچ‌لیست دریافت نشد: ${lastError}`;
-    } else {
-      state.watchlistBackoffUntil = 0;
+      store.mutate((draft) => {
+        draft.derivedErrors.watchlist = `برخی اطلاعات تکمیلی واچ‌لیست دریافت نشد: ${lastError}`;
+      });
     }
     if (!state.liveOpen && state.watchlist.length && isOnline()) {
       const target = resolveSessionTargetDate({
@@ -288,14 +356,31 @@ export function createWatchlistService(deps) {
       }
     }
     recomputeAll();
-    updateJobStatus();
     requestViewRender();
+    return lastError;
   }
+
+  async function runWatchlistJob(force) {
+    const lastError = await runWatchlistJobInternal(force, {
+      setProgress: (patch) => {
+        store.setState({ watchlistJob: { ...state.watchlistJob, ...patch } });
+        updateJobStatus();
+      },
+    });
+    const done = state.watchlistJob?.done || 0;
+    const total = state.watchlistJob?.total || 0;
+    store.setState({
+      watchlistJob: { running: false, done, total, message: '', error: lastError },
+    });
+    updateJobStatus();
+  }
+
   return {
     resolveWatchlistIdentity,
     loadDerivedData,
     watchlistNeedsWork,
     kickWatchlistJob,
     runWatchlistJob,
+    resetWatchlistCooldown,
   };
 }

@@ -11,9 +11,12 @@ import {
 } from '../../domain/catalog.js';
 import { isSameTehranDay } from '../../domain/marketTime.js';
 import { normalizeInstrumentInfo, normalizePriceHistory, normalizeSymbol } from '../../domain/normalize.js';
+import { createJobRunner } from '../jobRunner.js';
+import { CATALOG_JOB } from '../jobConfig.js';
 
 export function createCatalogService(deps) {
   const {
+    store,
     state,
     api,
     runPool,
@@ -27,6 +30,14 @@ export function createCatalogService(deps) {
     requestViewRender,
   } = deps;
 
+  const runner = createJobRunner({
+    name: 'catalog',
+    failureCooldownMs: CATALOG_JOB.failureCooldownMs,
+    onActivityChange: (active) => {
+      if (!active) store.setState({ jobs: { ...state.jobs, catalog: null } });
+    },
+  });
+
   async function saveInstrumentCatalog() {
     if (!state.repo) return;
     const updatedAt = new Date().toISOString();
@@ -37,21 +48,25 @@ export function createCatalogService(deps) {
       version: CATALOG_VERSION,
     };
     await state.repo.setSnapshot('instrument_catalog', payload);
-    state.catalogMeta = { ...state.catalogMeta, updatedAt, version: CATALOG_VERSION };
-    state.catalogDirty = false;
+    store.setState({
+      catalogMeta: { ...state.catalogMeta, updatedAt, version: CATALOG_VERSION },
+      catalogDirty: false,
+    });
   }
 
   function scheduleCatalogPersist() {
     if (state.catalogPersistTimer) return;
-    state.catalogPersistTimer = setTimeout(() => {
-      state.catalogPersistTimer = null;
+    const timer = setTimeout(() => {
+      store.setState({ catalogPersistTimer: null });
       saveInstrumentCatalog().catch(() => {});
-    }, 4000);
+    }, CATALOG_JOB.persistDebounceMs);
+    store.setState({ catalogPersistTimer: timer });
   }
 
   function mergeStocksIntoCatalog(stocks) {
     if (!Array.isArray(stocks) || stocks.length === 0) return false;
     let changed = false;
+    const updates = new Map();
     const watchCodes = new Set(
       state.watchlist.filter((row) => row.ins_code).map((row) => String(row.ins_code)),
     );
@@ -59,7 +74,7 @@ export function createCatalogService(deps) {
     for (const stock of stocks) {
       if (!stock?.insCode || !stock.symbol) continue;
       const code = String(stock.insCode);
-      const prev = state.instrumentCatalog.get(code);
+      const prev = updates.get(code) || state.instrumentCatalog.get(code);
       const watched = watchCodes.has(code) || watchSymbols.has(normalizeSymbol(stock.symbol));
       if (
         prev &&
@@ -90,10 +105,15 @@ export function createCatalogService(deps) {
       ) {
         changed = true;
       }
-      state.instrumentCatalog.set(code, entry);
+      updates.set(code, entry);
+    }
+    if (updates.size > 0) {
+      store.mutate((draft) => {
+        for (const [code, entry] of updates) draft.instrumentCatalog.set(code, entry);
+        if (changed) draft.catalogDirty = true;
+      });
     }
     if (changed) {
-      state.catalogDirty = true;
       scheduleCatalogPersist();
     }
     return changed;
@@ -110,13 +130,31 @@ export function createCatalogService(deps) {
     });
     return extras.length ? [...activeStocks, ...extras] : activeStocks;
   }
+
+  function createCatalogTask() {
+    return async (ctx) => {
+      if (!state.ready || !state.repo || !isOnline()) return;
+      try {
+        await runCatalogJob({ force: Boolean(ctx.options.force) });
+      } catch (error) {
+        console.warn('Catalog job failed; retry postponed', error);
+        throw error;
+      }
+    };
+  }
+
   function kickCatalogJob({ force = false } = {}) {
     if (state.jobs.catalog) {
-      if (force) state.catalogForcePending = true;
+      if (force) {
+        runner.run(createCatalogTask(), {
+          force: true,
+          delayMs: CATALOG_JOB.initialDelayMs,
+        });
+      }
       return state.jobs.catalog;
     }
+    if (runner.running) return Promise.resolve();
     if (!state.ready || !state.repo || !isOnline()) return Promise.resolve();
-    if (!force && state.catalogBackoffUntil > Date.now()) return Promise.resolve();
     if (
       !force &&
       Number(state.catalogMeta?.version) === CATALOG_VERSION &&
@@ -125,25 +163,13 @@ export function createCatalogService(deps) {
     ) {
       return Promise.resolve();
     }
-    const job = (async () => {
-      // بعد از اولین رنگ‌آمیزی/پایان جاب‌های سبک‌تر اجرا شود تا باز شدن مودال/شیت کند نشود.
-      await new Promise((resolve) => setTimeout(resolve, 800));
-      if (!isOnline()) return;
-      await runCatalogJob({ force });
-      state.catalogBackoffUntil = 0;
-    })()
-      .catch((error) => {
-        state.catalogBackoffUntil = Date.now() + 30 * 60 * 1000;
-        console.warn('Catalog job failed; retry postponed', error);
-      })
-      .finally(() => {
-        state.jobs.catalog = null;
-        if (state.catalogForcePending) {
-          state.catalogForcePending = false;
-          void kickCatalogJob({ force: true });
-        }
-      });
-    state.jobs.catalog = job;
+    const job = runner.run(createCatalogTask(), {
+      force,
+      delayMs: CATALOG_JOB.initialDelayMs,
+    });
+    if (runner.running) {
+      store.setState({ jobs: { ...state.jobs, catalog: job } });
+    }
     return job;
   }
 
@@ -198,7 +224,9 @@ export function createCatalogService(deps) {
           if (!normalized.insCode) normalized.insCode = code;
           normalized.updatedAt = new Date().toISOString();
           info = normalized;
-          state.instrumentInfo.set(code, info);
+          store.mutate((draft) => {
+            draft.instrumentInfo.set(code, info);
+          });
           await state.repo.setInstrumentInfoCache(code, info);
         } catch (error) {
           console.warn('Catalog info failed', code, error);
@@ -233,7 +261,10 @@ export function createCatalogService(deps) {
         name: entry?.lVal30 || existing?.name,
       });
       if (!stock) return false;
-      state.instrumentCatalog.set(code, compactCatalogStock(stock));
+      const compact = compactCatalogStock(stock);
+      store.mutate((draft) => {
+        draft.instrumentCatalog.set(code, compact);
+      });
       return false;
     };
 
@@ -243,7 +274,7 @@ export function createCatalogService(deps) {
       if (retry) failedCandidates.push(item);
     });
     if (failedCandidates.length > 0) {
-      await new Promise((resolve) => setTimeout(resolve, 600));
+      await new Promise((resolve) => setTimeout(resolve, CATALOG_JOB.retryDelayMs));
       const stillFailed = [];
       await runPool(failedCandidates, 1, async (item) => {
         const retry = await refreshCandidate(item);
@@ -257,7 +288,7 @@ export function createCatalogService(deps) {
       }
     }
 
-    state.catalogMeta = { ...state.catalogMeta, scannedAt: new Date().toISOString() };
+    store.setState({ catalogMeta: { ...state.catalogMeta, scannedAt: new Date().toISOString() } });
     await saveInstrumentCatalog();
 
     if (state.activeDisplay) {
@@ -265,7 +296,7 @@ export function createCatalogService(deps) {
       await resolveWatchlistIdentity();
       await loadDerivedData();
       // کاتالوگ، فهرست سهام (متوقف‌ها) را تغییر می‌دهد؛ رادار باید یک‌بار از نو ساخته شود.
-      state.radarBase = [];
+      store.setState({ radarBase: [] });
       recomputeAll();
       void kickWatchlistJob({ force: false });
       renderHeader();

@@ -30,7 +30,7 @@ export function createStore(initialState) {
     }
   }
 
-  return {
+  const store = {
     getState() {
       return state;
     },
@@ -41,9 +41,15 @@ export function createStore(initialState) {
       notify();
       return state;
     },
+    mutate(mutator) {
+      if (typeof mutator !== 'function') return state;
+      mutator(state);
+      notify();
+      return state;
+    },
     update(updater) {
       if (typeof updater !== 'function') return state;
-      return this.setState(updater(state));
+      return store.setState(updater(state));
     },
     subscribe(listener) {
       if (typeof listener !== 'function') return () => {};
@@ -51,4 +57,5 @@ export function createStore(initialState) {
       return () => listeners.delete(listener);
     },
   };
+  return store;
 }

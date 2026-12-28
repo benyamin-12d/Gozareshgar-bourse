@@ -1,17 +1,26 @@
 import { normalizeSymbol } from '../../domain/normalize.js';
 import { getTehranCompact } from '../../domain/marketTime.js';
 import { createJobRunner } from '../jobRunner.js';
-
-export const CACHE_RETENTION_DAYS = 30;
-export const QUEUE_RETENTION_DATES = 240;
+import { CACHE_RETENTION } from '../jobConfig.js';
 
 /**
  * نگهداری دوره‌ای داده‌ها: هرس کش‌های قدیمی و ردیف‌های صف.
  * روزی یک‌بار بر اساس تاریخ تهران (با force قابل عبور).
- * @param {{state: any, now?: () => Date, clock?: () => number}} options
+ * @param {{store?: any, state: any, now?: () => Date, clock?: () => number}} options
+ * `store` is accepted for DI uniformity; retention only prunes repo/state reads.
  */
-export function createMaintenanceService({ state, now = () => new Date(), clock = () => Date.now() }) {
-  const runner = createJobRunner({ name: 'cache-retention', clock });
+export function createMaintenanceService({
+  store: _store = null,
+  state,
+  now = () => new Date(),
+  clock = () => Date.now(),
+}) {
+  const runner = createJobRunner({
+    name: 'cache-retention',
+    clock,
+    successCooldownMs: CACHE_RETENTION.successCooldownMs,
+    failureCooldownMs: CACHE_RETENTION.failureCooldownMs,
+  });
 
   async function runCacheRetention({ force = false } = {}) {
     return runner.run(
@@ -32,8 +41,8 @@ export function createMaintenanceService({ state, now = () => new Date(), clock 
         const result = await state.repo.pruneCaches({
           keepCodes,
           nowIso: current.toISOString(),
-          staleDays: CACHE_RETENTION_DAYS,
-          queueKeepDates: QUEUE_RETENTION_DATES,
+          staleDays: CACHE_RETENTION.staleDays,
+          queueKeepDates: CACHE_RETENTION.queueKeepDates,
         });
         await state.repo.setSnapshot('cache_retention_meta', {
           lastRunDate: today,

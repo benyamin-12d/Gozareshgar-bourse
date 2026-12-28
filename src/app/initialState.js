@@ -2,8 +2,9 @@ import { RULE_DEFAULTS, defaultSettings } from '../conditions/registry.js';
 
 const RADAR_PAGE_SIZE = 40;
 
-export function createInitialState() {
+export function createInitialState({ isIOS = false } = {}) {
   return {
+    isIOS,
     db: null,
     repo: null,
     ready: false,
@@ -31,8 +32,6 @@ export function createInitialState() {
     catalogMeta: { scannedAt: null, updatedAt: null, version: null },
     catalogDirty: false,
     catalogPersistTimer: null,
-    catalogForcePending: false,
-    watchlistRecheckPending: false,
     marketIndex: null,
     marketStatus: null,
     liveOpen: false,
@@ -55,7 +54,6 @@ export function createInitialState() {
     volumeMap: new Map(),
     closeMap: new Map(),
     volumeMeta: null,
-    pendingVolumeMinDays: 0,
     volumeBuild: { running: false, done: 0, total: 0, error: null },
     volumeFailedAt: 0,
     sectorRefresh: { running: false, done: 0, total: 0, error: null },
@@ -82,10 +80,6 @@ export function createInitialState() {
     radarState: { filters: null, sort: null, visibleCount: RADAR_PAGE_SIZE },
     radarSearch: { query: '', selectedInsCode: null },
     radarDraft: null,
-    pendingViewRender: false,
-    viewRenderRaf: null,
-    catalogBackoffUntil: 0,
-    watchlistBackoffUntil: 0,
     derivedErrors: { watchlist: null, sectors: null, volumes: null },
     ui: { modal: null, sheet: null, diag: { status: 'idle', result: null }, alertGroupOverrides: new Map() },
     standalone: false,

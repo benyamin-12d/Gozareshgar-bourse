@@ -97,7 +97,7 @@ export function evaluateWatchlistReport({ items, settings, toggles }) {
   return { items: reportItems, alerts: allAlerts, dataIssues, counts };
 }
 
-export function sortRadarStocks(stocks, sort, options = {}) {
+function sortRadarStocks(stocks, sort, options = {}) {
   const option = sort?.field ? RADAR_SORT_MAP.get(sort.field) : null;
   const copy = [...stocks];
   if (!option) {

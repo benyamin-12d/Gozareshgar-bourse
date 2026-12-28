@@ -1,9 +1,11 @@
 import { getTehranCompact, resolveMarketStatus } from '../../domain/marketTime.js';
 import { normalizeIndexOverview, normalizeMarketWatch } from '../../domain/normalize.js';
 import { selectSessionDisplay } from '../../domain/session.js';
+import { MARKET_STATUS_JOB } from '../jobConfig.js';
 
 export function createMarketService(deps) {
   const {
+    store,
     state,
     api,
     isOnline,
@@ -34,28 +36,32 @@ export function createMarketService(deps) {
     kickCatalogJob,
   } = deps;
 
+  let catalogForcePending = false;
+
   async function checkMarketStatusLight() {
     if (!state.ready || !state.repo || !isOnline() || state.marketLoading || state.jobs.market) return;
     if (state.jobs.statusCheck) return;
     if (typeof document !== 'undefined' && document.visibilityState && document.visibilityState !== 'visible')
       return;
-    if (Date.now() - (state.lastStatusCheckAt || 0) < 60 * 1000) return;
-    state.lastStatusCheckAt = Date.now();
-    state.jobs.statusCheck = (async () => {
+    if (Date.now() - (state.lastStatusCheckAt || 0) < MARKET_STATUS_JOB.throttleMs) return;
+    store.setState({ lastStatusCheckAt: Date.now() });
+    const job = (async () => {
       try {
         const payload = await api.getMarketOverview(1);
         const fetchedAt = new Date().toISOString();
         const indexOverview = normalizeIndexOverview(payload, fetchedAt);
         if (!indexOverview) return;
-        state.marketIndex = indexOverview;
+        store.setState({ marketIndex: indexOverview });
         await state.repo.setSnapshot('market_index', indexOverview);
         const next = resolveMarketStatus({ overview: indexOverview, now: new Date() });
         const todayCompact = Number(getTehranCompact(new Date()));
         const serverTradeDate = Number(indexOverview.tradeDate) || null;
         const liveOpen = computeLiveOpen(next, serverTradeDate, todayCompact);
-        state.marketStatus = liveOpen ? next : markStaleOpenStatus(next);
         const wasLiveOpen = state.liveOpen;
-        state.liveOpen = liveOpen;
+        store.setState({
+          marketStatus: liveOpen ? next : markStaleOpenStatus(next),
+          liveOpen,
+        });
         if (liveOpen && !wasLiveOpen) {
           ensureTradingDates({ force: true }).catch(() => {});
           void refreshMarket({ manual: false, reason: 'session-open' });
@@ -68,7 +74,12 @@ export function createMarketService(deps) {
         // وضعیت قبلی حفظ می‌شود؛ اتصال بعدی دوباره تلاش می‌کند.
       }
     })().finally(() => {
-      state.jobs.statusCheck = null;
+      store.mutate((draft) => {
+        draft.jobs.statusCheck = null;
+      });
+    });
+    store.mutate((draft) => {
+      draft.jobs.statusCheck = job;
     });
   }
   async function refreshMarket({ manual = false, reason: _reason = 'auto' } = {}) {
@@ -77,9 +88,11 @@ export function createMarketService(deps) {
       if (manual) showToast('به‌روزرسانی بازار در حال انجام است…', 'info');
       return state.jobs.market;
     }
-    state.lastMarketAttemptAt = Date.now();
-    state.marketLoading = true;
-    state.marketError = null;
+    store.setState({
+      lastMarketAttemptAt: Date.now(),
+      marketLoading: true,
+      marketError: null,
+    });
     if (!hasOpenOverlay()) renderHeader();
     requestViewRender();
 
@@ -94,11 +107,10 @@ export function createMarketService(deps) {
         const fetchedAt = new Date().toISOString();
         const indexOverview = normalizeIndexOverview(overviewPayload, fetchedAt);
         if (indexOverview && indexOverview.value > 0) {
-          state.marketIndex = indexOverview;
+          store.setState({ marketIndex: indexOverview });
           await state.repo.setSnapshot('market_index', indexOverview);
         }
-        state.offline = false;
-        state.lastStatusCheckAt = Date.now();
+        store.setState({ offline: false, lastStatusCheckAt: Date.now() });
         await ensureTradingDates({ force: false }).catch(() => {});
 
         const now = new Date();
@@ -112,8 +124,7 @@ export function createMarketService(deps) {
         let status = resolveMarketStatus({ overview: indexOverview, now });
         const liveOpen = computeLiveOpen(status, overviewTradeDate, todayCompact);
         if (status.isOpen && !liveOpen) status = markStaleOpenStatus(status);
-        state.marketStatus = status;
-        state.liveOpen = liveOpen;
+        store.setState({ marketStatus: status, liveOpen });
 
         let display = null;
         let metaStocks = [];
@@ -136,8 +147,7 @@ export function createMarketService(deps) {
                 stocks,
                 totalInstruments,
               };
-              state.liveSession = liveSession;
-              state.metadataStocks = stocks;
+              store.setState({ liveSession, metadataStocks: stocks });
               await state.repo.setSnapshot('live_session_snapshot', liveSession);
               liveFetched = true;
               display = selectSessionDisplay({
@@ -147,10 +157,14 @@ export function createMarketService(deps) {
                 dailySession: state.dailySession,
               });
             } else {
-              state.marketError = 'دادهٔ زندهٔ بازار خالی بود؛ رکورد جلسهٔ آخر نمایش داده می‌شود.';
+              store.setState({
+                marketError: 'دادهٔ زندهٔ بازار خالی بود؛ رکورد جلسهٔ آخر نمایش داده می‌شود.',
+              });
             }
           } catch (error) {
-            state.marketError = `دریافت دادهٔ زندهٔ بازار ناموفق بود: ${toPersianErrorMessage(error)}`;
+            store.setState({
+              marketError: `دریافت دادهٔ زندهٔ بازار ناموفق بود: ${toPersianErrorMessage(error)}`,
+            });
           }
         }
 
@@ -167,7 +181,7 @@ export function createMarketService(deps) {
               const normalized = normalizeMarketWatch(metaPayload);
               if (normalized.stocks.length > 0) {
                 metaStocks = normalized.stocks;
-                state.metadataStocks = metaStocks;
+                store.setState({ metadataStocks: metaStocks });
                 mergeStocksIntoCatalog(metaStocks);
                 baseStocks = metaStocks;
               }
@@ -194,7 +208,7 @@ export function createMarketService(deps) {
             overviewTradeDate,
           });
           if (finalTargetDate && hasOfficialDailySession(finalTargetDate)) {
-            state.dailyRetry = null;
+            store.setState({ dailyRetry: null });
           } else if (finalTargetDate) {
             if (isOnline()) await fetchMissingClosingStocks(finalTargetDate);
             if (!state.dailyRetry || Number(state.dailyRetry.date) !== Number(finalTargetDate)) {
@@ -208,7 +222,7 @@ export function createMarketService(deps) {
             dailySession: state.dailySession,
           });
         } else if (liveOpen) {
-          state.dailyRetry = null;
+          store.setState({ dailyRetry: null });
         }
 
         if (display) {
@@ -216,30 +230,38 @@ export function createMarketService(deps) {
           await resolveWatchlistIdentity();
           if (liveFetched) await syncQueueObservationsForWatchlist();
         } else if (state.stocks.length === 0) {
-          state.marketError =
-            state.marketError ||
-            'دادهٔ بازار هنوز در دسترس نیست. پس از بازگشایی بازار یا اتصال اینترنت دوباره تلاش کنید.';
+          store.setState({
+            marketError:
+              state.marketError ||
+              'دادهٔ بازار هنوز در دسترس نیست. پس از بازگشایی بازار یا اتصال اینترنت دوباره تلاش کنید.',
+          });
         }
 
         await loadDerivedData();
         recomputeAll();
       } catch (error) {
-        state.marketError = toPersianErrorMessage(error);
-        state.marketStatus = state.marketStatus || fallbackLocalStatus();
-        state.liveOpen = false;
+        store.setState({
+          marketError: toPersianErrorMessage(error),
+          marketStatus: state.marketStatus || fallbackLocalStatus(),
+          liveOpen: false,
+        });
         recomputeAll();
         showToast('دریافت دادهٔ بازار ناموفق بود؛ دادهٔ ذخیره‌شده نمایش داده می‌شود.', 'error');
       } finally {
-        state.marketLoading = false;
-        state.jobs.market = null;
+        store.setState({ marketLoading: false });
+        store.mutate((draft) => {
+          draft.jobs.market = null;
+        });
         if (!hasOpenOverlay()) renderHeader();
         requestViewRender();
-        if (removedSincePrevious) state.catalogForcePending = true;
+        if (removedSincePrevious) catalogForcePending = true;
         if (isOnline()) kickDerivedJobs({ force: manual && liveFetched });
       }
     })();
 
-    state.jobs.market = job;
+    store.mutate((draft) => {
+      draft.jobs.market = job;
+    });
     return job;
   }
 
@@ -248,8 +270,8 @@ export function createMarketService(deps) {
     void kickWatchlistJob({ force });
     void kickSectorJob({ force: false });
     void kickVolumeJob({ force: false });
-    const catalogForce = Boolean(state.catalogForcePending);
-    state.catalogForcePending = false;
+    const catalogForce = Boolean(catalogForcePending);
+    catalogForcePending = false;
     void kickCatalogJob({ force: catalogForce });
   }
   return { checkMarketStatusLight, refreshMarket, kickDerivedJobs };

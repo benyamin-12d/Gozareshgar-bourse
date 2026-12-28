@@ -4,9 +4,9 @@ import { buildQueueWindowDates } from '../domain/queueHistory.js';
 import { normalizeSymbol } from '../domain/normalize.js';
 
 /**
- * @param {{state: any, isOnline?: () => boolean}} options
+ * @param {{store: any, state: any, isOnline?: () => boolean}} options
  */
-export function createCore({ state, isOnline: onlineOverride }) {
+export function createCore({ store, state, isOnline: onlineOverride }) {
   const isOnline =
     typeof onlineOverride === 'function'
       ? onlineOverride
@@ -39,14 +39,16 @@ export function createCore({ state, isOnline: onlineOverride }) {
   }
 
   function setStocks(stocks) {
-    state.stocks = stocks;
-    state.stocksByIns = new Map(stocks.map((stock) => [String(stock.insCode), stock]));
-    state.stocksBySymbol = new Map(stocks.map((stock) => [normalizeSymbol(stock.symbol), stock]));
     const byInsId = new Map();
     for (const stock of stocks) {
       if (stock.insID) byInsId.set(String(stock.insID), String(stock.insCode));
     }
-    state.insCodeByInsID = byInsId;
+    store.setState({
+      stocks,
+      stocksByIns: new Map(stocks.map((stock) => [String(stock.insCode), stock])),
+      stocksBySymbol: new Map(stocks.map((stock) => [normalizeSymbol(stock.symbol), stock])),
+      insCodeByInsID: byInsId,
+    });
   }
 
   function resolveStock(row) {

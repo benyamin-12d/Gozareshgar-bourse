@@ -6,6 +6,7 @@ import { renderConditionsView } from '../ui/conditionsView.js';
 import { renderModalOverlay, renderSheetOverlay } from '../ui/overlays.js';
 import { esc } from '../utils/html.js';
 import { createFocusManager } from './focusManager.js';
+import { createRenderScheduler } from './renderScheduler.js';
 
 const VIEW_TITLES = {
   daily: 'گزارش روزانه',
@@ -16,6 +17,7 @@ const VIEW_TITLES = {
 
 export function createViewService(deps) {
   const {
+    store,
     state,
     isOnline,
     fallbackLocalStatus,
@@ -76,16 +78,11 @@ export function createViewService(deps) {
   function ensureRadarReady() {
     if (state.radarDirty || !Array.isArray(state.radarBase) || state.radarBase.length === 0) {
       recomputeRadar();
-      state.radarDirty = false;
     }
   }
 
   function renderCurrentView() {
-    state.pendingViewRender = false;
-    if (state.viewRenderRaf) {
-      cancelAnimationFrame(state.viewRenderRaf);
-      state.viewRenderRaf = null;
-    }
+    scheduler.cancel();
     const root = document.getElementById('view-root');
     if (!root) return;
     let html = '';
@@ -105,22 +102,16 @@ export function createViewService(deps) {
     }
   }
 
-  function requestViewRender() {
-    if (!state.ready || !['daily', 'radar'].includes(state.view)) return;
-    if (hasOpenOverlay()) {
-      state.pendingViewRender = true;
-      return;
-    }
-    if (state.viewRenderRaf) return;
-    state.viewRenderRaf = requestAnimationFrame(() => {
-      state.viewRenderRaf = null;
-      if (!state.ready) return;
-      if (hasOpenOverlay()) {
-        state.pendingViewRender = true;
-        return;
-      }
+  const scheduler = createRenderScheduler({
+    isOverlayOpen: hasOpenOverlay,
+    isEnabled: () => state.ready && ['daily', 'radar'].includes(state.view),
+    render: () => {
       if (state.view === 'daily' || state.view === 'radar') renderCurrentView();
-    });
+    },
+  });
+
+  function requestViewRender() {
+    return scheduler.request();
   }
 
   function renderOverlays() {
@@ -141,7 +132,7 @@ export function createViewService(deps) {
       sheetRoot?.querySelector('[role="dialog"], [role="alertdialog"]') ||
       null;
     focusManager.sync({ root: dialogRoot, preferredFocusId });
-    if (!locked && state.pendingViewRender) requestViewRender();
+    if (!locked) scheduler.flush();
   }
 
   function renderAll() {
@@ -182,10 +173,11 @@ export function createViewService(deps) {
     if (!root) return;
     root.innerHTML = `<div class="toast toast-${tone}" role="status">${esc(message)}</div>`;
     clearTimeout(state.toastTimer);
-    state.toastTimer = setTimeout(() => {
+    const timer = setTimeout(() => {
       const current = document.getElementById('toast-root');
       if (current) current.innerHTML = '';
     }, 3800);
+    store.setState({ toastTimer: timer });
   }
 
   function renderFatalError() {
@@ -212,7 +204,7 @@ export function createViewService(deps) {
       window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
     }
-    state.view = view;
+    store.setState({ view });
     renderNav();
     renderCurrentView();
     announce(`${VIEW_TITLES[view] || view} نمایش داده شد.`);
@@ -246,20 +238,22 @@ export function createViewService(deps) {
 
   function startTimers() {
     if (state.timer) clearInterval(state.timer);
-    state.lastHeaderPaint = Date.now();
-    state.timer = setInterval(() => {
-      state.now = new Date();
+    store.setState({ lastHeaderPaint: Date.now() });
+    const timer = setInterval(() => {
+      const now = new Date();
+      store.setState({ now });
       if (!state.marketStatus || state.marketStatus.source === 'local') {
-        state.marketStatus = fallbackLocalStatus(state.now);
+        store.setState({ marketStatus: fallbackLocalStatus(now) });
       }
       if (Date.now() - state.lastHeaderPaint >= 15000) {
         if (!hasOpenOverlay()) renderHeader();
-        state.lastHeaderPaint = Date.now();
+        store.setState({ lastHeaderPaint: Date.now() });
       }
       void checkMarketStatusLight();
       maybeRetryOfficialDaily();
       maybeAutoRefresh();
     }, 5000);
+    store.setState({ timer });
   }
   return {
     renderShell,
@@ -279,5 +273,6 @@ export function createViewService(deps) {
     startTimers,
     announce,
     focusManager,
+    scheduler,
   };
 }

@@ -79,6 +79,25 @@ describe('createRenderScheduler', () => {
     expect(renders).toBe(1);
   });
 
+  it('supports synchronous requestFrame callbacks without sticking scheduled state', () => {
+    let renders = 0;
+    const scheduler = createRenderScheduler({
+      requestFrame: (cb) => {
+        cb();
+        return 1;
+      },
+      cancelFrame: () => {},
+      render: () => {
+        renders += 1;
+      },
+    });
+    expect(scheduler.request()).toBe(true);
+    expect(renders).toBe(1);
+    expect(scheduler.scheduled).toBe(false);
+    expect(scheduler.request()).toBe(true);
+    expect(renders).toBe(2);
+  });
+
   it('does nothing when disabled and supports cancel', () => {
     const frames = [];
     let cancelled = 0;

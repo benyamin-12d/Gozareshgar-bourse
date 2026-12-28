@@ -2,13 +2,13 @@
  * سازندگان SQL مشترک بین Worker مرورگر و آزمون‌های Node (node:sqlite).
  */
 export const UPSERT_DAILY_VOLUME_CHUNK_SIZE = 400;
-export const DEFAULT_DAILY_VOLUME_KEEP_DAYS = 120;
+const DEFAULT_DAILY_VOLUME_KEEP_DAYS = 120;
 
 /**
  * @param {any} entry
  * @returns {[string, number, number, number | null]}
  */
-export function dailyVolumeParams(entry) {
+function dailyVolumeParams(entry) {
   const [rawInsCode, rawDate, rawVolume, rawClose] = Array.isArray(entry)
     ? entry
     : [entry?.insCode, entry?.date, entry?.volume, entry?.close];
@@ -24,13 +24,13 @@ export function dailyVolumeParams(entry) {
 /**
  * @param {number} chunkSize
  */
-export function buildUpsertDailyVolumesChunkSql(chunkSize) {
+function buildUpsertDailyVolumesChunkSql(chunkSize) {
   const placeholders = Array.from({ length: chunkSize }, () => '(?, ?, ?, ?)').join(',');
   return `INSERT INTO daily_volume(ins_code, date, volume, close) VALUES ${placeholders}
      ON CONFLICT(ins_code, date) DO UPDATE SET volume = excluded.volume, close = excluded.close`;
 }
 
-export function buildPruneDailyVolumesSql() {
+function buildPruneDailyVolumesSql() {
   return `DELETE FROM daily_volume WHERE date NOT IN (
      SELECT DISTINCT date FROM daily_volume ORDER BY date DESC LIMIT ?
    )`;

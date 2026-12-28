@@ -1,4 +1,3 @@
-// @ts-nocheck — UI action handlers use DOM APIs; excluded from incremental typecheck until migrated (T4.1).
 import {
   RADAR_FILTERS,
   RADAR_SORT_MAP,
@@ -19,6 +18,7 @@ const RADAR_PAGE_SIZE = 40;
 
 export function createActionsService(deps) {
   const {
+    store,
     state,
     storageErrorMessage,
     resolveStock,
@@ -38,10 +38,15 @@ export function createActionsService(deps) {
     maybeRetryOfficialDaily,
     maybeAutoRefresh,
     kickWatchlistJob,
+    resetWatchlistCooldown = () => {},
     kickVolumeJob,
     startQueueBackfill,
     cancelQueueBackfill,
   } = deps;
+
+  function patchUi(patch) {
+    store.setState({ ui: { ...state.ui, ...patch } });
+  }
 
   function formatSettingInput(param, value) {
     if (param.type === 'select') return value;
@@ -68,11 +73,15 @@ export function createActionsService(deps) {
       return;
     }
     const previous = state.settings[key];
-    state.settings[key] = normalized;
+    store.mutate((draft) => {
+      draft.settings[key] = normalized;
+    });
     try {
       await state.repo.setSetting(key, normalized);
     } catch (error) {
-      state.settings[key] = previous;
+      store.mutate((draft) => {
+        draft.settings[key] = previous;
+      });
       input.value = formatSettingInput(param, previous);
       showToast(storageErrorMessage(error), 'error');
       return;
@@ -82,7 +91,7 @@ export function createActionsService(deps) {
 
     try {
       if (key === 'volume_avg_days') {
-        state.volumeMap = await state.repo.getVolumeMap(normalized);
+        store.setState({ volumeMap: await state.repo.getVolumeMap(normalized) });
       }
       if (key === 'queue_history_days') {
         await loadDerivedData();
@@ -104,7 +113,9 @@ export function createActionsService(deps) {
     if (!ruleId) return;
     const current = state.toggles[ruleId] !== false;
     const next = !current;
-    state.toggles[ruleId] = next;
+    store.mutate((draft) => {
+      draft.toggles[ruleId] = next;
+    });
     button.classList.toggle('on', next);
     button.setAttribute('aria-checked', String(next));
     button.closest('[data-rule-card]')?.classList.toggle('rule-disabled', !next);
@@ -113,7 +124,9 @@ export function createActionsService(deps) {
       recomputeAll();
       showToast(next ? 'قاعده فعال شد.' : 'قاعده غیرفعال شد.', 'success');
     } catch (error) {
-      state.toggles[ruleId] = current;
+      store.mutate((draft) => {
+        draft.toggles[ruleId] = current;
+      });
       button.classList.toggle('on', current);
       button.setAttribute('aria-checked', String(current));
       button.closest('[data-rule-card]')?.classList.toggle('rule-disabled', current);
@@ -153,11 +166,11 @@ export function createActionsService(deps) {
   }
 
   function openStockForm({ mode = 'add', id = null, symbol = null } = {}) {
-    state.ui.sheet = null;
+    store.setState({ ui: { ...state.ui, sheet: null } });
     if (id) {
       const row = state.watchlist.find((item) => item.id === Number(id));
       if (!row) return;
-      state.ui.modal = { type: 'stockForm', mode: 'edit', draft: buildStockDraft(row) };
+      patchUi({ modal: { type: 'stockForm', mode: 'edit', draft: buildStockDraft(row) } });
     } else {
       if (symbol) {
         const normalized = normalizeSymbol(symbol);
@@ -165,16 +178,18 @@ export function createActionsService(deps) {
           (item) => normalizeSymbol(item.symbol).toLowerCase() === normalized.toLowerCase(),
         );
         if (existing) {
-          state.ui.modal = { type: 'stockForm', mode: 'edit', draft: buildStockDraft(existing) };
+          patchUi({ modal: { type: 'stockForm', mode: 'edit', draft: buildStockDraft(existing) } });
           renderOverlays();
           showToast('این نماد از قبل در واچ‌لیست است؛ فرم ویرایش باز شد.', 'info');
           setTimeout(() => document.getElementById('stock-buy')?.focus(), 40);
           return;
         }
         const stock = state.stocksBySymbol.get(normalized) || null;
-        state.ui.modal = { type: 'stockForm', mode: 'add', draft: buildStockDraft(null, stock, normalized) };
+        patchUi({
+          modal: { type: 'stockForm', mode: 'add', draft: buildStockDraft(null, stock, normalized) },
+        });
       } else {
-        state.ui.modal = { type: 'stockForm', mode: 'add', draft: buildStockDraft() };
+        patchUi({ modal: { type: 'stockForm', mode: 'add', draft: buildStockDraft() } });
       }
     }
     renderOverlays();
@@ -241,8 +256,8 @@ export function createActionsService(deps) {
   function pickRadarSearch(insCode) {
     const stock = (state.radarBase || []).find((item) => String(item.insCode) === String(insCode));
     if (!stock) return;
-    state.radarSearch = { query: '', selectedInsCode: String(stock.insCode) };
-    const input = document.getElementById('radar-search');
+    store.setState({ radarSearch: { query: '', selectedInsCode: String(stock.insCode) } });
+    const input = /** @type {HTMLInputElement|null} */ (document.getElementById('radar-search'));
     if (input) input.value = '';
     updateRadarSearchUi();
     const result = document.getElementById('radar-search-result');
@@ -250,14 +265,14 @@ export function createActionsService(deps) {
   }
 
   function clearRadarSearch() {
-    state.radarSearch = { query: '', selectedInsCode: null };
-    const input = document.getElementById('radar-search');
+    store.setState({ radarSearch: { query: '', selectedInsCode: null } });
+    const input = /** @type {HTMLInputElement|null} */ (document.getElementById('radar-search'));
     if (input) input.value = '';
     updateRadarSearchUi();
   }
 
   function pickSymbol(button) {
-    const input = document.getElementById('stock-symbol');
+    const input = /** @type {HTMLInputElement|null} */ (document.getElementById('stock-symbol'));
     const hint = document.getElementById('symbol-hint');
     const container = document.getElementById('symbol-suggestions');
     if (input) {
@@ -287,13 +302,15 @@ export function createActionsService(deps) {
     const modal = state.ui.modal;
     if (!modal || modal.type !== 'stockForm') return;
     const draft = modal.draft;
-    const symbolInput = document.getElementById('stock-symbol');
-    const buyInput = document.getElementById('stock-buy');
-    const saleInput = document.getElementById('stock-sale');
-    const noteInput = document.getElementById('stock-note');
-    const peEnabledInput = document.getElementById('pe-enabled');
-    const peDirInput = document.getElementById('pe-dir');
-    const pePctInput = document.getElementById('pe-pct');
+    const symbolInput = /** @type {HTMLInputElement|null} */ (document.getElementById('stock-symbol'));
+    const buyInput = /** @type {HTMLInputElement|null} */ (document.getElementById('stock-buy'));
+    const saleInput = /** @type {HTMLInputElement|null} */ (document.getElementById('stock-sale'));
+    const noteInput = /** @type {HTMLInputElement|null} */ (document.getElementById('stock-note'));
+    const peEnabledInput = /** @type {HTMLInputElement|null} */ (document.getElementById('pe-enabled'));
+    const peDirInput = /** @type {HTMLInputElement|HTMLSelectElement|null} */ (
+      document.getElementById('pe-dir')
+    );
+    const pePctInput = /** @type {HTMLInputElement|null} */ (document.getElementById('pe-pct'));
 
     const validation = validateStockFormInput({
       symbolRaw: symbolInput?.value || '',
@@ -324,14 +341,14 @@ export function createActionsService(deps) {
     if (submitButton) submitButton.disabled = true;
     try {
       await state.repo.saveWatchlistItem(item);
-      state.watchlist = await state.repo.getWatchlist();
-      state.ui.modal = null;
+      const watchlist = await state.repo.getWatchlist();
+      store.setState({ watchlist, ui: { ...state.ui, modal: null } });
       renderOverlays();
       await loadDerivedData();
       recomputeAll();
       renderCurrentView();
       showToast(draft.id ? 'سهم ویرایش شد.' : 'سهم به واچ‌لیست اضافه شد.', 'success');
-      state.watchlistBackoffUntil = 0;
+      resetWatchlistCooldown();
       void kickWatchlistJob({ force: false });
     } catch (error) {
       const raw = error?.message || '';
@@ -347,46 +364,47 @@ export function createActionsService(deps) {
   function openDeleteConfirm(id) {
     const row = state.watchlist.find((item) => item.id === Number(id));
     if (!row) return;
-    state.ui.modal = { type: 'confirmDelete', row };
+    patchUi({ modal: { type: 'confirmDelete', row } });
     renderOverlays();
   }
 
   async function confirmDelete(id) {
     try {
       await state.repo.deleteWatchlistItem(Number(id));
-      state.watchlist = await state.repo.getWatchlist();
-      state.ui.modal = null;
+      const watchlist = await state.repo.getWatchlist();
+      store.setState({ watchlist, ui: { ...state.ui, modal: null } });
       renderOverlays();
       await loadDerivedData();
       recomputeAll();
       renderCurrentView();
-      state.watchlistBackoffUntil = 0;
+      resetWatchlistCooldown();
       showToast('سهم از واچ‌لیست حذف شد.', 'success');
     } catch (error) {
-      state.ui.modal = null;
+      patchUi({ modal: null });
       renderOverlays();
       showToast(storageErrorMessage(error), 'error');
     }
   }
 
   function openFilterSheet() {
-    state.radarDraft = createRadarDraft(state.radarState.filters, state.settings);
-    state.ui.modal = null;
-    state.ui.sheet = 'radarFilter';
+    store.setState({
+      radarDraft: createRadarDraft(state.radarState.filters, state.settings),
+      ui: { ...state.ui, modal: null, sheet: 'radarFilter' },
+    });
     renderOverlays();
   }
 
   function closeOverlays() {
-    state.ui.modal = null;
-    state.ui.sheet = null;
-    state.radarDraft = null;
+    store.setState({ radarDraft: null, ui: { ...state.ui, modal: null, sheet: null } });
     renderOverlays();
   }
 
   function resetRadarFilters() {
-    state.radarState = { filters: null, sort: null, visibleCount: RADAR_PAGE_SIZE };
-    state.radarDraft = null;
-    state.ui.sheet = null;
+    store.setState({
+      radarState: { filters: null, sort: null, visibleCount: RADAR_PAGE_SIZE },
+      radarDraft: null,
+      ui: { ...state.ui, sheet: null },
+    });
     renderOverlays();
     if (state.view === 'radar') renderCurrentView();
     showToast('فیلترها و مرتب‌سازی پاک شد؛ نمایش پیش‌فرض الفبایی.', 'info');
@@ -405,12 +423,16 @@ export function createActionsService(deps) {
 
     const filters = {};
     for (const filter of RADAR_FILTERS) {
-      const enabled = Boolean(document.getElementById(`f-${filter.id}-enabled`)?.checked);
+      const enabled = Boolean(
+        /** @type {HTMLInputElement|null} */ (document.getElementById(`f-${filter.id}-enabled`))?.checked,
+      );
       const value = { ...filter.defaults, enabled };
       const fields = Array.isArray(filter.fields) ? filter.fields : [];
 
       for (const field of fields) {
-        const element = document.getElementById(`f-${filter.id}-${field.name}`);
+        const element = /** @type {HTMLInputElement|HTMLSelectElement|null} */ (
+          document.getElementById(`f-${filter.id}-${field.name}`)
+        );
         const label = typeof field.label_fa === 'function' ? field.label_fa(state) : field.label_fa;
 
         if (field.type === 'select') {
@@ -440,13 +462,19 @@ export function createActionsService(deps) {
       filters[filter.id] = value;
     }
 
-    const sortField = document.getElementById('filter-sort-field')?.value || '';
-    const sortDir = document.getElementById('filter-sort-dir')?.value === 'desc' ? 'desc' : 'asc';
+    const sortField =
+      /** @type {HTMLSelectElement|null} */ (document.getElementById('filter-sort-field'))?.value || '';
+    const sortDir =
+      /** @type {HTMLSelectElement|null} */ (document.getElementById('filter-sort-dir'))?.value === 'desc'
+        ? 'desc'
+        : 'asc';
     const sort = sortField && RADAR_SORT_MAP.has(sortField) ? { field: sortField, dir: sortDir } : null;
 
-    state.radarState = { filters, sort, visibleCount: RADAR_PAGE_SIZE };
-    state.radarDraft = null;
-    state.ui.sheet = null;
+    store.setState({
+      radarState: { filters, sort, visibleCount: RADAR_PAGE_SIZE },
+      radarDraft: null,
+      ui: { ...state.ui, sheet: null },
+    });
     renderOverlays();
     if (state.view === 'radar') renderCurrentView();
     const changeDays = Math.max(0, Math.floor(Number(filters.change_pct?.days) || 0));
@@ -461,13 +489,13 @@ export function createActionsService(deps) {
 
   async function runDiagnostics() {
     const previousSummary = state.ui.diag?.summary ?? null;
-    state.ui.diag = { status: 'loading', result: null, summary: previousSummary };
+    patchUi({ diag: { status: 'loading', result: null, summary: previousSummary } });
     if (state.ui.modal?.type === 'diagnostics') renderOverlays();
     const [result, summary] = await Promise.all([
       testDirectConnection(),
       collectDiagnosticsSummary(state).catch(() => null),
     ]);
-    state.ui.diag = { status: 'done', result, summary };
+    patchUi({ diag: { status: 'done', result, summary } });
     if (state.ui.modal?.type === 'diagnostics') renderOverlays();
   }
 
@@ -506,9 +534,10 @@ export function createActionsService(deps) {
   }
 
   function openDiagnostics() {
-    state.ui.sheet = null;
-    state.radarDraft = null;
-    state.ui.modal = { type: 'diagnostics' };
+    store.setState({
+      radarDraft: null,
+      ui: { ...state.ui, sheet: null, modal: { type: 'diagnostics' } },
+    });
     renderOverlays();
     void runDiagnostics();
   }
@@ -533,9 +562,10 @@ export function createActionsService(deps) {
   }
 
   function openBackupImport() {
-    state.ui.sheet = null;
-    state.radarDraft = null;
-    state.ui.modal = { type: 'backupImport', draft: null, error: null };
+    store.setState({
+      radarDraft: null,
+      ui: { ...state.ui, sheet: null, modal: { type: 'backupImport', draft: null, error: null } },
+    });
     renderOverlays();
   }
 
@@ -545,17 +575,19 @@ export function createActionsService(deps) {
     try {
       text = await file.text();
     } catch {
-      state.ui.modal = {
-        type: 'backupImport',
-        draft: null,
-        error: 'خواندن فایل پشتیبان ممکن نشد. دوباره تلاش کنید.',
-      };
+      patchUi({
+        modal: {
+          type: 'backupImport',
+          draft: null,
+          error: 'خواندن فایل پشتیبان ممکن نشد. دوباره تلاش کنید.',
+        },
+      });
       renderOverlays();
       return;
     }
     const parsed = parseBackupFile(text);
     if (!parsed.ok) {
-      state.ui.modal = { type: 'backupImport', draft: null, error: parsed.message };
+      patchUi({ modal: { type: 'backupImport', draft: null, error: parsed.message } });
       renderOverlays();
       return;
     }
@@ -569,7 +601,7 @@ export function createActionsService(deps) {
         replaceWatchlist: false,
       }),
     };
-    state.ui.modal = { type: 'backupImport', draft, error: null };
+    patchUi({ modal: { type: 'backupImport', draft, error: null } });
     renderOverlays();
   }
 
@@ -585,7 +617,7 @@ export function createActionsService(deps) {
       backup: draft.backup,
       replaceWatchlist: draft.replaceWatchlist,
     });
-    state.ui.modal = { ...modal, draft, error: null };
+    patchUi({ modal: { ...modal, draft, error: null } });
     renderOverlays();
   }
 
@@ -600,28 +632,33 @@ export function createActionsService(deps) {
         ruleToggles: draft.backup.ruleToggles,
         replaceWatchlist: draft.replaceWatchlist,
       });
-      state.ui.modal = null;
-      state.ui.sheet = null;
-      state.radarDraft = null;
-      state.radarDirty = true;
+      store.setState({
+        radarDraft: null,
+        radarDirty: true,
+        ui: { ...state.ui, modal: null, sheet: null },
+      });
       await loadLocalState();
       recomputeAll();
       renderOverlays();
       renderHeader();
-      if (state.view === 'radar') state.radarState = { filters: null, sort: null, visibleCount: 40 };
+      if (state.view === 'radar') {
+        store.setState({ radarState: { filters: null, sort: null, visibleCount: 40 } });
+      }
       renderCurrentView();
-      state.watchlistBackoffUntil = 0;
+      resetWatchlistCooldown();
       showToast(
         `بازیابی انجام شد: ${formatNumber(draft.backup.watchlist.length)} سهم، ${formatNumber(Object.keys(draft.backup.settings).length)} تنظیم و ${formatNumber(Object.keys(draft.backup.ruleToggles).length)} قاعده.`,
         'success',
       );
       void kickWatchlistJob({ force: false });
     } catch (error) {
-      state.ui.modal = {
-        type: 'backupImport',
-        draft,
-        error: `بازیابی ناموفق بود؛ هیچ تغییری ذخیره نشد. ${storageErrorMessage(error)}`,
-      };
+      patchUi({
+        modal: {
+          type: 'backupImport',
+          draft,
+          error: `بازیابی ناموفق بود؛ هیچ تغییری ذخیره نشد. ${storageErrorMessage(error)}`,
+        },
+      });
       renderOverlays();
     }
   }
@@ -689,25 +726,33 @@ export function createActionsService(deps) {
         cancelQueueBackfill();
         break;
       case 'toggle-alert-group': {
-        if (!(state.ui.alertGroupOverrides instanceof Map)) state.ui.alertGroupOverrides = new Map();
         const key = actionEl.dataset.groupKey;
         if (key) {
           const currentlyOpen = actionEl.getAttribute('aria-expanded') === 'true';
-          state.ui.alertGroupOverrides.set(key, !currentlyOpen);
+          store.mutate((draft) => {
+            if (!(draft.ui.alertGroupOverrides instanceof Map)) {
+              draft.ui.alertGroupOverrides = new Map();
+            }
+            draft.ui.alertGroupOverrides.set(key, !currentlyOpen);
+          });
           renderCurrentView();
         }
         break;
       }
       case 'alert-groups-all': {
-        if (!(state.ui.alertGroupOverrides instanceof Map)) state.ui.alertGroupOverrides = new Map();
         const open = actionEl.dataset.mode === 'open';
         const alerts = (state.report?.alerts || []).filter(
           (alert) => alert.severity !== 'info' && !alert.important,
         );
-        for (const alert of alerts) {
-          const key = String(alert.insCode ?? alert.symbol ?? '');
-          if (key) state.ui.alertGroupOverrides.set(key, open);
-        }
+        store.mutate((draft) => {
+          if (!(draft.ui.alertGroupOverrides instanceof Map)) {
+            draft.ui.alertGroupOverrides = new Map();
+          }
+          for (const alert of alerts) {
+            const key = String(alert.insCode ?? alert.symbol ?? '');
+            if (key) draft.ui.alertGroupOverrides.set(key, open);
+          }
+        });
         renderCurrentView();
         break;
       }
@@ -718,7 +763,9 @@ export function createActionsService(deps) {
         resetRadarFilters();
         break;
       case 'load-more-radar':
-        state.radarState.visibleCount = (state.radarState.visibleCount || RADAR_PAGE_SIZE) + 50;
+        store.mutate((draft) => {
+          draft.radarState.visibleCount = (draft.radarState.visibleCount || RADAR_PAGE_SIZE) + 50;
+        });
         if (state.view === 'radar') renderCurrentView();
         break;
       case 'toggle-rule':
@@ -739,12 +786,13 @@ export function createActionsService(deps) {
     eventsBound = true;
 
     document.addEventListener('click', (event) => {
-      const navButton = event.target.closest('[data-nav]');
+      const clickTarget = /** @type {Element|null} */ (event.target);
+      const navButton = /** @type {HTMLElement|null} */ (clickTarget?.closest('[data-nav]'));
       if (navButton) {
         setView(navButton.dataset.nav);
         return;
       }
-      const actionEl = event.target.closest('[data-action]');
+      const actionEl = /** @type {HTMLElement|null} */ (clickTarget?.closest('[data-action]'));
       if (!actionEl) return;
       if (actionEl.tagName === 'BUTTON') event.preventDefault();
       handleAction(actionEl);
@@ -770,28 +818,31 @@ export function createActionsService(deps) {
         return;
       }
       if (target.id === 'backup-file') {
-        const file = target.files && target.files[0];
+        const input = /** @type {HTMLInputElement} */ (target);
+        const file = input.files && input.files[0];
         void loadBackupFile(file);
         return;
       }
       if (target.id === 'backup-replace') {
-        toggleBackupReplace(target.checked);
+        toggleBackupReplace(/** @type {HTMLInputElement} */ (target).checked);
         return;
       }
       if (target.matches('[data-pe-toggle]')) {
-        document.getElementById('pe-fields')?.classList.toggle('hidden', !target.checked);
+        document
+          .getElementById('pe-fields')
+          ?.classList.toggle('hidden', !(/** @type {HTMLInputElement} */ (target).checked));
         return;
       }
       if (target.matches('[data-sort-field]')) {
-        const option = RADAR_SORT_MAP.get(target.value);
-        const dirSelect = document.getElementById('filter-sort-dir');
+        const option = RADAR_SORT_MAP.get(/** @type {HTMLSelectElement} */ (target).value);
+        const dirSelect = /** @type {HTMLSelectElement|null} */ (document.getElementById('filter-sort-dir'));
         if (dirSelect) dirSelect.value = option?.defaultDir || 'asc';
         return;
       }
       if (target.matches('input[type="checkbox"]')) {
         const group = target.closest('[data-filter-group]');
         if (group && target.id?.endsWith('-enabled')) {
-          group.classList.toggle('filter-enabled', target.checked);
+          group.classList.toggle('filter-enabled', /** @type {HTMLInputElement} */ (target).checked);
         }
       }
     });
@@ -799,13 +850,16 @@ export function createActionsService(deps) {
     document.addEventListener('input', (event) => {
       const target = event.target;
       if (!(target instanceof HTMLElement)) return;
+      const inputTarget = /** @type {HTMLInputElement} */ (target);
       if (target.id === 'stock-symbol') {
-        updateSymbolSuggestions(target.value);
+        updateSymbolSuggestions(inputTarget.value);
       } else if (target.id === 'radar-search') {
-        state.radarSearch = {
-          query: target.value,
-          selectedInsCode: target.value.trim() ? null : (state.radarSearch?.selectedInsCode ?? null),
-        };
+        store.setState({
+          radarSearch: {
+            query: inputTarget.value,
+            selectedInsCode: inputTarget.value.trim() ? null : (state.radarSearch?.selectedInsCode ?? null),
+          },
+        });
         updateRadarSearchUi();
       }
       if (target.closest?.('#stock-form')) target.removeAttribute?.('aria-invalid');
@@ -818,9 +872,7 @@ export function createActionsService(deps) {
     });
 
     window.addEventListener('online', () => {
-      state.offline = false;
-      state.now = new Date();
-      state.lastStatusCheckAt = 0;
+      store.setState({ offline: false, now: new Date(), lastStatusCheckAt: 0 });
       if (!hasOpenOverlay()) renderHeader();
       requestViewRender();
       showToast('اتصال اینترنت برقرار شد.', 'success');
@@ -828,16 +880,14 @@ export function createActionsService(deps) {
     });
 
     window.addEventListener('offline', () => {
-      state.offline = true;
-      state.liveOpen = false;
+      store.setState({ offline: true, liveOpen: false });
       if (!hasOpenOverlay()) renderHeader();
       requestViewRender();
     });
 
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible') {
-        state.now = new Date();
-        state.lastStatusCheckAt = 0;
+        store.setState({ now: new Date(), lastStatusCheckAt: 0 });
         if (!hasOpenOverlay()) renderHeader();
         void checkMarketStatusLight();
         maybeRetryOfficialDaily();

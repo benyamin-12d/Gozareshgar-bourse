@@ -1,10 +1,10 @@
 import { normalizePersianText, parseNumberInput, toEnglishDigits } from '../utils/format.js';
 
 export const ORDINARY_YVALS = new Set([300, 303, 309, 313]);
-export const ORDINARY_FLOWS = new Set([1, 2, 4]);
-export const EXCLUDED_TAL_BOARDS = new Set(['F3', 'G3', 'U3']);
+const ORDINARY_FLOWS = new Set([1, 2, 4]);
+const EXCLUDED_TAL_BOARDS = new Set(['F3', 'G3', 'U3']);
 
-export function toNumber(value) {
+function toNumber(value) {
   if (value === null || value === undefined || value === '') return null;
   if (typeof value === 'number') return Number.isFinite(value) ? value : null;
   if (typeof value === 'boolean') return value ? 1 : 0;
@@ -12,7 +12,7 @@ export function toNumber(value) {
   return typeof parsed === 'number' && Number.isFinite(parsed) ? parsed : null;
 }
 
-export function normalizeSectorCode(value) {
+function normalizeSectorCode(value) {
   const text = toEnglishDigits(String(value ?? '')).trim();
   if (!text) return '';
   if (/^\d+$/.test(text)) return String(Number(text));
@@ -51,7 +51,7 @@ function hasValidPriceRange(min, max) {
  * آیا قیمت در بازهٔ معاملاتی روز (کف/سقف معاملات همان روز) قرار دارد؟
  * اگر بازه در پاسخ موجود نباشد، فقط مثبت بودن قیمت کافی است.
  */
-export function isPriceInDayRange(value, dayMin, dayMax) {
+function isPriceInDayRange(value, dayMin, dayMax) {
   const price = positiveNumber(value);
   if (price === null) return false;
   const min = positiveNumber(dayMin);
@@ -65,7 +65,7 @@ export function isPriceInDayRange(value, dayMin, dayMax) {
  * فیلد pDrCotVal/pdv مقدار کهنه یا خارج از بازهٔ معاملاتی همان روز برمی‌گرداند؛
  * در این حالت به قیمت پایانی معتبر برمی‌گردیم.
  */
-export function reconcileLastPrice({ last, close, dayMin, dayMax }) {
+function reconcileLastPrice({ last, close, dayMin, dayMax }) {
   const lastNum = toNumber(last);
   const closeNum = toNumber(close);
   const min = positiveNumber(dayMin);
@@ -87,7 +87,7 @@ function inTradingRangeForFallback(value, min, max) {
  * حجم، ارزش و تعداد معاملات را پاک‌سازی و از نظر صفر/منفی/ناسازگاری یکدست می‌کند.
  * روز بدون معامله باید هر سه صفر باشند؛ اگر حجم مثبت و ارزش صفر بود، ارزش با قیمت مرجع تخمین زده می‌شود.
  */
-export function sanitizeTradeTotals({ volume, value, trades, referencePrice }) {
+function sanitizeTradeTotals({ volume, value, trades, referencePrice }) {
   const rawVolume = toNumber(volume);
   const rawValue = toNumber(value);
   const rawTrades = toNumber(trades);

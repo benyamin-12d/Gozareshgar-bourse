@@ -1,6 +1,6 @@
 # Bourse PWA — Improvement Spec & Task Plan
 
-Status: **Draft for review — not approved for implementation yet**
+Status: **Implemented; follow-up remediation in [docs/improvement-spec-followup.md](./improvement-spec-followup.md)**
 Version: 1.0 (2026-12-28)
 Target baseline: "hardened v1": same product scope, stronger correctness, testability, PWA lifecycle, data safety and maintainability.
 

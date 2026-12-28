@@ -34,6 +34,27 @@ describe('createStore', () => {
     expect(store.setState({ x: 1 })).toBe(store.getState());
   });
 
+  it('mutates nested state in place with a draft callback and notifies once', () => {
+    const initial = { nested: new Map(), count: 0 };
+    const store = createStore(initial);
+    const listener = vi.fn();
+    store.subscribe(listener);
+
+    const result = store.mutate((draft) => {
+      draft.nested.set('a', 1);
+      draft.count += 1;
+    });
+    expect(result).toBe(initial);
+    expect(store.getState()).toBe(initial);
+    expect(store.getState().nested.get('a')).toBe(1);
+    expect(store.getState().count).toBe(1);
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(listener).toHaveBeenCalledWith(initial);
+
+    expect(store.mutate(null)).toBe(initial);
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
+
   it('continues notifying other listeners if one throws', () => {
     const store = createStore({ x: 0 });
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});

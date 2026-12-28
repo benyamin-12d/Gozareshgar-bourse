@@ -10,7 +10,7 @@ import {
 } from '../utils/format.js';
 import { computeChangeFromCloses } from '../domain/change.js';
 
-export const QUEUE_MIN_HISTORY_DAYS = 2;
+const QUEUE_MIN_HISTORY_DAYS = 2;
 export const DEFAULT_FLOW_DOMINANCE_PCT = 50;
 export const DEFAULT_RADAR_CHANGE_DAYS = 16;
 const EPS = 1e-9;
