@@ -1,5 +1,6 @@
 import wasmUrl from 'wa-sqlite/dist/wa-sqlite-async.wasm?url';
-import { api, testDirectConnection, toPersianErrorMessage } from './api.js';
+import { api, queueBackfillUrls, testDirectConnection, toPersianErrorMessage } from './api.js';
+import { createBackfillRpcHost } from './workers/backfillRpcHost.js';
 import {
   RADAR_FILTERS,
   RADAR_SORT_MAP,
@@ -157,8 +158,15 @@ const state = {
   toastTimer: null,
 };
 
-if (typeof window !== 'undefined') {
-  window.__bourseApp = state;
+const TEST_HOOKS_ENABLED = Boolean(import.meta.env.DEV || import.meta.env.VITE_E2E_HOOKS === '1');
+
+if (typeof window !== 'undefined' && TEST_HOOKS_ENABLED) {
+  // فقط در توسعه یا build تستی؛ build تولیدی این بلوک را حذف می‌کند.
+  window.__bourseTest = {
+    get state() {
+      return state;
+    },
+  };
 }
 
 function isOnline() {
@@ -1762,8 +1770,21 @@ async function startQueueBackfill(insCode) {
       type: 'module',
     });
     state.queueBackfillWorker = worker;
+    const rpcHost = createBackfillRpcHost({
+      requestUrl: (url, options) => api.requestUrl(url, options),
+      isActive: () =>
+        Boolean(
+          state.queueBackfill && state.queueBackfill.jobId === jobId && state.queueBackfillWorker === worker,
+        ),
+    });
     worker.onmessage = (event) => {
       const message = event.data || {};
+      if (message.type === 'fetch') {
+        rpcHost.handleMessage(worker, message).catch((error) => {
+          console.warn('Queue backfill RPC failed', error);
+        });
+        return;
+      }
       if (!state.queueBackfill || state.queueBackfill.jobId !== message.jobId) return;
       state.queueBackfillChain = state.queueBackfillChain
         .then(() => handleQueueBackfillMessage(message))
@@ -1781,8 +1802,10 @@ async function startQueueBackfill(insCode) {
     worker.postMessage({
       type: 'backfill',
       jobId,
-      insCode: String(stock.insCode),
-      dates: missing,
+      items: missing.map((date) => ({
+        date,
+        ...queueBackfillUrls(stock.insCode, date),
+      })),
     });
   } catch (error) {
     state.queueBackfill = null;

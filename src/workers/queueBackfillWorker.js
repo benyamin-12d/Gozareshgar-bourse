@@ -1,37 +1,44 @@
-import { queueBackfillUrls } from '../api.js';
 import { computeQueueHistoryDay, normalizeStaticThreshold } from '../domain/queueHistory.js';
 
-async function fetchJson(url, timeoutMs) {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    const response = await fetch(url, {
-      signal: controller.signal,
-      headers: { Accept: 'application/json' },
-    });
-    if (!response.ok) {
-      throw new Error(`پاسخ نامعتبر سرور (کد ${response.status})`);
-    }
-    return await response.json();
-  } finally {
-    clearTimeout(timer);
-  }
+const pending = new Map();
+let requestSeq = 0;
+
+function rpcFetch(url, timeoutMs) {
+  requestSeq += 1;
+  const requestId = `req_${requestSeq}`;
+  return new Promise((resolve, reject) => {
+    pending.set(requestId, { resolve, reject });
+    self.postMessage({ type: 'fetch', requestId, url, timeoutMs });
+  });
 }
 
 self.onmessage = async (event) => {
   const message = event.data || {};
+
+  if (message.type === 'fetchResult') {
+    const entry = pending.get(message.requestId);
+    if (!entry) return;
+    pending.delete(message.requestId);
+    if (message.ok) {
+      entry.resolve(message.payload);
+    } else {
+      const error = new Error(message.error?.message || 'خطای دریافت داده');
+      error.code = message.error?.code ?? null;
+      entry.reject(error);
+    }
+    return;
+  }
+
   if (message.type !== 'backfill') return;
-  const { jobId, insCode, dates } = message;
-  const list = Array.isArray(dates) ? dates : [];
-  self.postMessage({ type: 'started', jobId, total: list.length });
-  for (let index = 0; index < list.length; index += 1) {
-    const date = list[index];
+  const { jobId } = message;
+  const items = Array.isArray(message.items) ? message.items : [];
+  self.postMessage({ type: 'started', jobId, total: items.length });
+
+  for (const item of items) {
+    const date = item?.date;
     try {
-      const urls = queueBackfillUrls(insCode, date);
-      const [thresholdPayload, historyPayload] = await Promise.all([
-        fetchJson(urls.threshold, 12000),
-        fetchJson(urls.history, 45000),
-      ]);
+      const thresholdPayload = await rpcFetch(item.thresholdUrl, 12000);
+      const historyPayload = await rpcFetch(item.historyUrl, 45000);
       const threshold = normalizeStaticThreshold(thresholdPayload, date);
       if (!threshold) {
         self.postMessage({

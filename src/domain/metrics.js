@@ -1,5 +1,6 @@
 import { DEFAULT_FLOW_DOMINANCE_PCT } from '../conditions/registry.js';
 import { isValidNumber } from '../utils/format.js';
+import { computeChangeFromCloses } from './change.js';
 
 export function getBasisPrice(stock, priceBasis = 'last') {
   const last = stock.priceLast > 0 ? stock.priceLast : 0;
@@ -41,20 +42,6 @@ export function buildSectorPeFallback(stocks) {
     if (value !== null) result.set(code, { pe: value, sampleSize: values.length });
   }
   return result;
-}
-
-export function buildSectorLabels(stocks, instrumentInfoCache = new Map(), sectorCache = new Map()) {
-  const labels = new Map();
-  for (const stock of stocks) {
-    if (stock.sectorCode && !labels.has(stock.sectorCode)) labels.set(stock.sectorCode, '');
-  }
-  for (const [code, entry] of sectorCache) {
-    if (entry?.sector_name) labels.set(String(code), entry.sector_name);
-  }
-  for (const info of instrumentInfoCache.values()) {
-    if (info?.sectorCode && info?.sectorName) labels.set(String(info.sectorCode), info.sectorName);
-  }
-  return labels;
 }
 
 /**
@@ -138,13 +125,10 @@ export function computeVolumeSurge(volume, avgVolume) {
 export function computeNdayChange(priceHistory, days) {
   if (!Array.isArray(priceHistory) || !(days >= 1)) return null;
   if (priceHistory.length < days + 1) return null;
-  const sorted = priceHistory;
-  const latest = sorted[0];
-  const past = sorted[days];
+  const latest = priceHistory[0];
   const latestPrice = latest.close > 0 ? latest.close : latest.last;
-  const pastPrice = past.close > 0 ? past.close : past.last;
-  if (!(latestPrice > 0) || !(pastPrice > 0)) return null;
-  return (latestPrice / pastPrice - 1) * 100;
+  const priorCloses = priceHistory.slice(1, days + 1).map((row) => (row.close > 0 ? row.close : row.last));
+  return computeChangeFromCloses(latestPrice, priorCloses, days);
 }
 
 /**

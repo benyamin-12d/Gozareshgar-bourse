@@ -23,13 +23,16 @@ export function normalizeSymbol(value) {
   return normalizePersianText(value).replace(/\s+/g, '');
 }
 
+export function pickBoard(row) {
+  if (!row || typeof row !== 'object') return '';
+  return String(row.cGrValCot ?? row.cgrValCot ?? '').trim();
+}
+
 export function isOrdinaryStock(row) {
   if (!row || typeof row !== 'object') return false;
   const yVal = Number(row.yVal);
   const flow = Number(row.flow);
-  const board = String(row.cGrValCot ?? row.cgrValCot ?? '')
-    .trim()
-    .toUpperCase();
+  const board = pickBoard(row).toUpperCase();
   return ORDINARY_YVALS.has(yVal) && ORDINARY_FLOWS.has(flow) && !EXCLUDED_TAL_BOARDS.has(board);
 }
 
@@ -155,7 +158,7 @@ export function normalizeStockRow(row) {
     sectorCode: normalizeSectorCode(row.csv),
     yVal: Number(row.yVal),
     flow: Number.isFinite(flow) ? flow : 0,
-    board: String(row.cGrValCot ?? '').trim(),
+    board: pickBoard(row),
     bestLimits: normalizeBestLimits(row.blDs),
     sectorName: '',
     sectorPe: null,
@@ -201,7 +204,7 @@ export function normalizeInstrumentInfo(payload) {
     shares: toNumber(info.zTitad),
     yVal: toNumber(info.yVal),
     flow: toNumber(info.flow),
-    board: String(info.cgrValCot ?? '').trim(),
+    board: pickBoard(info),
   };
 }
 
@@ -273,16 +276,22 @@ export function normalizeClientToday(payload, { insCode, vwap, date, fallbackPri
   const price = (toNumber(vwap) ?? 0) > 0 ? toNumber(vwap) : (toNumber(fallbackPrice) ?? 0);
   const buyValueRaw = toNumber(data.buy_I_Value);
   const sellValueRaw = toNumber(data.sell_I_Value);
+  const hasBuyValue = buyValueRaw !== null && buyValueRaw > 0;
+  const hasSellValue = sellValueRaw !== null && sellValueRaw > 0;
+  const buyDerived = !hasBuyValue && buyVolume > 0;
+  const sellDerived = !hasSellValue && sellVolume > 0;
   return {
     date: Number(date),
     insCode: String(insCode ?? ''),
-    buyIndividualValue: buyValueRaw !== null && buyValueRaw > 0 ? buyValueRaw : buyVolume * price,
+    buyIndividualValue: hasBuyValue ? buyValueRaw : buyVolume * price,
     buyIndividualCount: buyCount,
     buyIndividualVolume: buyVolume,
-    sellIndividualValue: sellValueRaw !== null && sellValueRaw > 0 ? sellValueRaw : sellVolume * price,
+    sellIndividualValue: hasSellValue ? sellValueRaw : sellVolume * price,
     sellIndividualCount: sellCount,
     sellIndividualVolume: sellVolume,
-    estimated: true,
+    buyLegalValue: toNumber(data.buy_N_Value),
+    sellLegalValue: toNumber(data.sell_N_Value),
+    estimated: buyDerived || sellDerived,
   };
 }
 

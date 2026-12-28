@@ -115,15 +115,6 @@ export function canRequestDailyHistory(date, { now = new Date(), marketOpen = fa
   return parts.minutesOfDay >= DAILY_HISTORY_PUBLISH_MINUTES;
 }
 
-export function getNextMarketOpen(dateInput = new Date()) {
-  const parts = getTehranParts(dateInput);
-  const result = new Date(dateInput);
-  const dayOffset = parts.weekday === 6 || parts.weekday === 5 ? 0 : 0;
-  void dayOffset;
-  result.setTime(result.getTime() + 60 * 1000);
-  return result;
-}
-
 /**
  * تشخیص وضعیت بازار از متن وضعیت سرور (marketStateTitle).
  * اگر متن ناشناخته باشد null برمی‌گرداند تا از ساعت محلی به‌عنوان fallback استفاده شود.

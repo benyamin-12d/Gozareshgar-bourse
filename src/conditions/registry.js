@@ -8,6 +8,7 @@
   isValidNumber,
   parseNumberInput,
 } from '../utils/format.js';
+import { computeChangeFromCloses } from '../domain/change.js';
 
 export const QUEUE_MIN_HISTORY_DAYS = 2;
 export const DEFAULT_FLOW_DOMINANCE_PCT = 50;
@@ -146,10 +147,6 @@ export const SETTING_PARAM_MAP = new Map(SETTING_PARAMS.map((param) => [param.ke
 
 export function defaultSettings() {
   return Object.fromEntries(SETTING_PARAMS.map((param) => [param.key, param.default]));
-}
-
-export function getSettingParam(key) {
-  return SETTING_PARAM_MAP.get(key) ?? null;
 }
 
 export function normalizeSettingValue(key, rawValue) {
@@ -712,10 +709,6 @@ export const RULES = [
 export const RULE_MAP = new Map(RULES.map((rule) => [rule.id, rule]));
 export const RULE_DEFAULTS = Object.fromEntries(RULES.map((rule) => [rule.id, rule.enabledByDefault]));
 
-export function ruleUsesParam(rule, paramKey) {
-  return Array.isArray(rule.params) && rule.params.includes(paramKey);
-}
-
 function validStockNumber(value) {
   return typeof value === 'number' && Number.isFinite(value);
 }
@@ -726,14 +719,8 @@ function validStockNumber(value) {
  * پس sessionCloses[days - 1] قیمت پایانی N جلسه قبل است.
  */
 export function computeRadarChangePct(stock, days) {
-  const count = Math.floor(Number(days));
-  if (!Number.isFinite(count) || count < 1) return null;
-  const closes = Array.isArray(stock?.sessionCloses) ? stock.sessionCloses : null;
-  if (!closes || closes.length < count) return null;
-  const pastClose = Number(closes[count - 1]);
-  const latestPrice = Number(stock.priceLast) > 0 ? Number(stock.priceLast) : Number(stock.priceClose);
-  if (!(latestPrice > 0) || !(pastClose > 0)) return null;
-  return (latestPrice / pastClose - 1) * 100;
+  const latestPrice = Number(stock?.priceLast) > 0 ? Number(stock.priceLast) : Number(stock?.priceClose);
+  return computeChangeFromCloses(latestPrice, stock?.sessionCloses, days);
 }
 
 /**

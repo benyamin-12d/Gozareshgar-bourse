@@ -1,10 +1,6 @@
 const PERSIAN_DIGITS = '۰۱۲۳۴۵۶۷۸۹';
 const ARABIC_INDIC_DIGITS = '٠١٢٣٤٥٦٧٨٩';
 
-export function toPersianDigits(value) {
-  return String(value ?? '').replace(/\d/g, (digit) => PERSIAN_DIGITS[Number(digit)]);
-}
-
 export function toEnglishDigits(value) {
   return String(value ?? '')
     .replace(/[۰-۹]/g, (digit) => String(PERSIAN_DIGITS.indexOf(digit)))
@@ -129,18 +125,7 @@ export function formatJalaliDate(dateInput, { weekday = true } = {}) {
   return new Intl.DateTimeFormat('fa-IR-u-ca-persian', options).format(date);
 }
 
-export function formatJalaliShort(dateInput) {
-  const date = dateInput instanceof Date ? dateInput : new Date(dateInput);
-  if (Number.isNaN(date.getTime())) return '—';
-  return new Intl.DateTimeFormat('fa-IR-u-ca-persian', {
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    timeZone: 'Asia/Tehran',
-  }).format(date);
-}
-
-export function formatTehranTime(dateInput, { seconds = true } = {}) {
+function formatTehranTime(dateInput, { seconds = true } = {}) {
   const date = dateInput instanceof Date ? dateInput : new Date(dateInput);
   if (Number.isNaN(date.getTime())) return '—';
   return new Intl.DateTimeFormat('fa-IR', {
@@ -178,42 +163,6 @@ export function formatTradeDate(compactDate) {
     day: '2-digit',
     timeZone: 'UTC',
   }).format(date);
-}
-
-export function formatTradeDateLong(compactDate) {
-  const text = String(compactDate ?? '').replace(/\D/g, '');
-  if (text.length !== 8) return '—';
-  const year = Number(text.slice(0, 4));
-  const month = Number(text.slice(4, 6));
-  const day = Number(text.slice(6, 8));
-  const date = new Date(Date.UTC(year, month - 1, day, 12));
-  if (Number.isNaN(date.getTime())) return '—';
-  return new Intl.DateTimeFormat('fa-IR-u-ca-persian', {
-    weekday: 'long',
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-    timeZone: 'UTC',
-  }).format(date);
-}
-
-export function formatDurationFa(seconds) {
-  if (!isValidNumber(seconds)) return '—';
-  if (seconds < 60) return `${formatNumber(Math.round(seconds))} ثانیه`;
-  const minutes = Math.floor(seconds / 60);
-  const rest = Math.round(seconds % 60);
-  return rest
-    ? `${formatNumber(minutes)} دقیقه و ${formatNumber(rest)} ثانیه`
-    : `${formatNumber(minutes)} دقیقه`;
-}
-
-export function compactToDate(compactDate) {
-  const text = String(compactDate ?? '').replace(/\D/g, '');
-  if (text.length !== 8) return null;
-  const date = new Date(
-    Date.UTC(Number(text.slice(0, 4)), Number(text.slice(4, 6)) - 1, Number(text.slice(6, 8)), 12),
-  );
-  return Number.isNaN(date.getTime()) ? null : date;
 }
 
 export function comparePersian(a, b) {
