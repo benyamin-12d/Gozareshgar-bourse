@@ -294,6 +294,27 @@ describe('Repository with node:sqlite', () => {
     });
   });
 
+  it('reports diagnostics table counts, schema version and database size', async () => {
+    const empty = await repo.getDiagnostics();
+    expect(empty.schemaVersion).toBe(MIGRATIONS[MIGRATIONS.length - 1].version);
+    expect(empty.tables).toMatchObject({
+      watchlist: 0,
+      settings: Object.keys(defaultSettings()).length,
+      rule_toggles: RULES.length,
+      daily_volume: 0,
+      queue_daily_history: 0,
+    });
+    expect(empty.sizeBytes).toBeGreaterThan(0);
+    await repo.saveWatchlistItem({ symbol: 'فولاد', ins_code: '1' });
+    await repo.saveQueueLivePeak({ insCode: '1', tradeDate: 20261223, side: 'buy', volume: 100 });
+    await repo.upsertDailyVolumes([['1', 20261223, 1000, 100]], 120);
+    const diag = await repo.getDiagnostics();
+    expect(diag.tables.watchlist).toBe(1);
+    expect(diag.tables.queue_daily_history).toBe(1);
+    expect(diag.tables.daily_volume).toBe(1);
+    expect(diag.tables.missing_table_check ?? null).toBeNull();
+  });
+
   it('exposes versions and reads closing snapshot through snapshot_cache', async () => {
     await repo.setSnapshot('closing_session_snapshot', {
       tradeDate: 20261221,

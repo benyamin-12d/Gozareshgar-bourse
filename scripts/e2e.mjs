@@ -116,14 +116,11 @@ function createHelpers({ page, context, state, baseURL, pass }) {
 
   const gotoApp = () => page.goto(baseURL, { waitUntil: 'domcontentloaded' });
 
-  const waitIdle = async ({
-    requireDerived = false,
-    requireCatalog = true,
-    minSectors = 3,
-    minVolume = 15,
-    timeout = 60000,
-  } = {}) => {
-    await page.waitForFunction(
+  const waitIdleOn = async (
+    targetPage,
+    { requireDerived = false, requireCatalog = true, minSectors = 3, minVolume = 15, timeout = 60000 } = {},
+  ) => {
+    await targetPage.waitForFunction(
       ({
         requireDerived: needDerived,
         requireCatalog: needCatalog,
@@ -152,6 +149,8 @@ function createHelpers({ page, context, state, baseURL, pass }) {
       { timeout, polling: 100 },
     );
   };
+
+  const waitIdle = (options = {}) => waitIdleOn(page, options);
 
   const waitWatchlistIdle = async (insCode, timeout = 30000) => {
     await page.waitForFunction(
@@ -198,6 +197,7 @@ function createHelpers({ page, context, state, baseURL, pass }) {
     pass,
     gotoApp,
     waitIdle,
+    waitIdleOn,
     waitWatchlistIdle,
     nav,
     reload,

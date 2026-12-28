@@ -45,7 +45,8 @@ export default {
     );
     pass('service worker active with content-hashed cache', JSON.stringify(sw));
 
-    // Diagnostics / direct CORS probe goes through fixtures.
+    // Diagnostics / direct CORS probe goes through fixtures + summary/copy.
+    await ctx.context.grantPermissions(['clipboard-read', 'clipboard-write']).catch(() => {});
     await ctx.nav('conditions');
     await page.waitForSelector('.diagnostic-card [data-action="open-diagnostics"]');
     await page.click('.diagnostic-card [data-action="open-diagnostics"]');
@@ -58,12 +59,34 @@ export default {
         ok: s.ui.diag.result?.ok,
         message: s.ui.diag.result?.message,
         text: document.querySelector('.diag-result')?.innerText || '',
+        summary: s.ui.diag.summary,
+        summaryText: document.querySelector('.diag-summary')?.innerText || '',
+        hasCopyButton: Boolean(document.querySelector('[data-action="copy-diagnostics"]')),
       };
     });
     assert(diag.ok === true && diag.text.length > 0, `diagnostics failed: ${JSON.stringify(diag)}`);
+    assert(diag.summary?.appVersion && diag.summary.schemaVersion >= 3, 'diagnostics summary missing');
+    assert(diag.summary.sw?.active === true, 'diagnostics SW status missing');
+    assert(diag.summary.storage && diag.summary.sqliteVersion, 'diagnostics storage/SQLite missing');
+    assert(diag.summaryText.includes('خلاصهٔ وضعیت برنامه'), 'diagnostics summary section missing');
+    assert(diag.summaryText.includes('نسخهٔ برنامه'), 'diagnostics rows missing');
+    assert(diag.summaryText.includes('Service Worker'), 'diagnostics SW row missing');
+    assert(diag.hasCopyButton, 'copy diagnostics button missing');
+    await page.click('[data-action="copy-diagnostics"]');
+    await page.waitForFunction(
+      () => (document.querySelector('.toast-root')?.innerText || '').includes('کپی'),
+      null,
+      { timeout: 5000 },
+    );
+    const copiedText = await page.evaluate(() => navigator.clipboard.readText().catch(() => ''));
+    assert(
+      copiedText.includes('تشخیص گزارش‌گر بورس'),
+      `clipboard diagnostics text missing: ${copiedText.slice(0, 80)}`,
+    );
+    assert(copiedText.includes('نسخهٔ برنامه'), 'clipboard text missing summary rows');
     await ctx.screenshot('open-diagnostics');
     await ctx.closeModal();
-    pass('diagnostics direct connection', diag.message);
+    pass('diagnostics direct connection, summary and copy', diag.message);
 
     // Add a stock with targets and custom P/E.
     await ctx.nav('manage');

@@ -12,6 +12,7 @@ import { validateStockFormInput } from '../domain/watchlistValidation.js';
 import { esc } from '../utils/html.js';
 import { renderRadarSearchResult, renderRadarSearchSuggestions } from '../ui/radarView.js';
 import { testDirectConnection } from '../api.js';
+import { collectDiagnosticsSummary, formatDiagnosticsText } from './diagnostics.js';
 
 const RADAR_PAGE_SIZE = 40;
 
@@ -451,11 +452,49 @@ export function createActionsService(deps) {
   }
 
   async function runDiagnostics() {
-    state.ui.diag = { status: 'loading', result: null };
+    const previousSummary = state.ui.diag?.summary ?? null;
+    state.ui.diag = { status: 'loading', result: null, summary: previousSummary };
     if (state.ui.modal?.type === 'diagnostics') renderOverlays();
-    const result = await testDirectConnection();
-    state.ui.diag = { status: 'done', result };
+    const [result, summary] = await Promise.all([
+      testDirectConnection(),
+      collectDiagnosticsSummary(state).catch(() => null),
+    ]);
+    state.ui.diag = { status: 'done', result, summary };
     if (state.ui.modal?.type === 'diagnostics') renderOverlays();
+  }
+
+  async function copyDiagnostics() {
+    const summary = state.ui.diag?.summary;
+    const text = summary ? formatDiagnosticsText(summary) : '';
+    if (!text) return;
+    let copied = false;
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+        copied = true;
+      }
+    } catch {
+      copied = false;
+    }
+    if (!copied) {
+      try {
+        const area = document.createElement('textarea');
+        area.value = text;
+        area.setAttribute('readonly', '');
+        area.style.position = 'fixed';
+        area.style.opacity = '0';
+        document.body.appendChild(area);
+        area.select();
+        copied = document.execCommand('copy');
+        area.remove();
+      } catch {
+        copied = false;
+      }
+    }
+    showToast(
+      copied ? 'متن تشخیص کپی شد.' : 'کپی خودکار ممکن نشد؛ متن تشخیص را از بخش خلاصه بردارید.',
+      copied ? 'success' : 'error',
+    );
   }
 
   function openDiagnostics() {
@@ -481,6 +520,9 @@ export function createActionsService(deps) {
         break;
       case 'retry-diagnostics':
         void runDiagnostics();
+        break;
+      case 'copy-diagnostics':
+        void copyDiagnostics();
         break;
       case 'close-modal':
       case 'close-sheet':
@@ -686,6 +728,7 @@ export function createActionsService(deps) {
     resetRadarFilters,
     applyRadarFilterForm,
     runDiagnostics,
+    copyDiagnostics,
     openDiagnostics,
   };
 }

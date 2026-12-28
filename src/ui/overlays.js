@@ -168,6 +168,23 @@ function renderDiagnosticsModal(state) {
           <div><span>ذخیره‌سازی محلی</span><strong>${esc(storageLabel(state.storage))}</strong></div>
           <div><span>وضعیت نصب PWA</span><strong>${state.standalone ? 'حالت مستقل (نصب‌شده)' : 'مرورگر'}</strong></div>
         </div>
+        ${
+          diag.summary
+            ? `<section class="diag-summary" aria-label="خلاصهٔ تشخیص">
+                <div class="diag-summary-head">
+                  <h3>${icon('info', 16)} خلاصهٔ وضعیت برنامه</h3>
+                  <button type="button" class="btn btn-ghost diag-copy-btn" data-action="copy-diagnostics">${icon('check', 15)} کپی متن تشخیص</button>
+                </div>
+                <div class="diag-info-grid">
+                  ${(diag.summary.rows || [])
+                    .map(
+                      (row) => `<div><span>${esc(row.label)}</span><strong>${esc(row.value)}</strong></div>`,
+                    )
+                    .join('')}
+                </div>
+              </section>`
+            : ''
+        }
         <div class="diag-guide">
           <h3>${icon('info', 16)} اگر تست ناموفق بود</h3>
           <ul>

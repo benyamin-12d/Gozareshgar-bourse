@@ -457,4 +457,50 @@ export class Repository {
     );
     return now;
   }
+
+  /**
+   * خلاصهٔ تشخیص پایگاه داده: شمارش ردیف‌های جدول‌ها، نسخهٔ طرح و حجم تقریبی.
+   * @returns {Promise<{tables: Record<string, number|null>, schemaVersion: number, sizeBytes: number|null}>}
+   */
+  async getDiagnostics() {
+    const tablesToCount = [
+      'watchlist',
+      'settings',
+      'rule_toggles',
+      'daily_volume',
+      'queue_daily_history',
+      'sector_pe_cache',
+      'snapshot_cache',
+      'price_history_cache',
+      'real_flow_cache',
+      'instrument_info_cache',
+    ];
+    const tables = {};
+    for (const table of tablesToCount) {
+      try {
+        const rows = await this.db.query(`SELECT COUNT(*) AS c FROM ${table}`);
+        tables[table] = Number(rows[0]?.c ?? 0);
+      } catch {
+        tables[table] = null;
+      }
+    }
+    let schemaVersion = 0;
+    try {
+      const rows = await this.db.query('PRAGMA user_version');
+      schemaVersion = Number(rows[0]?.user_version ?? 0);
+    } catch {
+      schemaVersion = 0;
+    }
+    let sizeBytes = null;
+    try {
+      const pageCount = await this.db.query('PRAGMA page_count');
+      const pageSize = await this.db.query('PRAGMA page_size');
+      const pages = Number(pageCount[0]?.page_count ?? 0);
+      const bytes = Number(pageSize[0]?.page_size ?? 0);
+      if (pages > 0 && bytes > 0) sizeBytes = pages * bytes;
+    } catch {
+      sizeBytes = null;
+    }
+    return { tables, schemaVersion, sizeBytes };
+  }
 }
