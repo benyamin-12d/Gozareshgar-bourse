@@ -97,6 +97,45 @@ export default [
     },
   },
   {
+    files: ['src/**/*.js'],
+    ignores: ['src/api.js'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: "CallExpression[callee.name='fetch']",
+          message: 'Only src/api.js may call fetch for TSETMC (architecture rule §2).',
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/**/*.js'],
+    rules: {
+      'no-restricted-globals': [
+        'error',
+        { name: 'localStorage', message: 'Do not store app data in localStorage (spec §2).' },
+        { name: 'sessionStorage', message: 'Do not store app data in sessionStorage (spec §2).' },
+      ],
+    },
+  },
+  {
+    files: ['src/app/services/**/*.js'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['**/app.js', '**/main.js', '**/ui/**', '**/db/**'],
+              message: 'Services must not import app/main/ui/db directly; use injected deps.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     files: ['tests/**/*.js'],
     languageOptions: {
       globals: { ...globals.node, ...globals.vitest },
