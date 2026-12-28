@@ -13,7 +13,7 @@ import {
 } from '../utils/format.js';
 import { esc, icon, toneClass } from '../utils/html.js';
 import { renderJobStatus, renderNotices, updatedAtLabel } from './chrome.js';
-import { sectorLabel } from './dataHelpers.js';
+import { buildSectorLabelMap, sectorLabel } from './dataHelpers.js';
 
 function gapMarkup(gap) {
   if (!Number.isFinite(gap)) return '<strong class="muted">—</strong>';
@@ -22,11 +22,12 @@ function gapMarkup(gap) {
   return `<strong class="${cls}">${formatPercent(gap, { signed: true, digits: 2 })}</strong><span class="sub">${relation} از صنعت</span>`;
 }
 
-export function describeAppliedRadarState(state) {
+export function describeAppliedRadarState(state, sectorLabels = null) {
   const chips = [];
   const filters = state.radarState?.filters;
   if (filters) {
-    const helpers = { sectorLabel: (code) => sectorLabel(state, code) };
+    const labels = sectorLabels || buildSectorLabelMap(state);
+    const helpers = { sectorLabel: (code) => sectorLabel(state, code, labels) };
     for (const filter of RADAR_FILTERS) {
       const value = filters[filter.id];
       if (!value?.enabled) continue;
@@ -63,9 +64,9 @@ function radarNdayChangeMarkup(stock, changeInfo) {
   </span>`;
 }
 
-function renderRadarCard(stock, state, watchlistSymbols, changeInfo = null) {
+function renderRadarCard(stock, state, watchlistSymbols, changeInfo = null, sectorLabels = null) {
   const inWatchlist = watchlistSymbols.has(normalizeSymbol(stock.symbol));
-  const sectorName = stock.sectorName || sectorLabel(state, stock.sectorCode);
+  const sectorName = stock.sectorName || sectorLabel(state, stock.sectorCode, sectorLabels);
   const avgDays = stock.volumeAvgDays || state.settings.volume_avg_days;
   const peText = Number.isFinite(stock.pe) ? formatDecimal(stock.pe, 2) : '—';
   const sectorPeText = Number.isFinite(stock.sectorPE) ? formatDecimal(stock.sectorPE, 2) : '—';
@@ -135,24 +136,25 @@ export function renderRadarSearchSuggestions(state) {
     .join('');
 }
 
-export function renderRadarSearchResult(state) {
+export function renderRadarSearchResult(state, sectorLabels = null, watchlistSymbols = null) {
   const selectedCode = state.radarSearch?.selectedInsCode;
   if (!selectedCode) return '';
   const stock = (state.radarBase || []).find((item) => String(item.insCode) === String(selectedCode));
   if (!stock) {
     return `<div class="radar-search-empty">سهم انتخاب‌شده در دادهٔ فعلی رادار پیدا نشد.</div>`;
   }
-  const watchlistSymbols = new Set(state.watchlist.map((row) => normalizeSymbol(row.symbol)));
+  const labels = sectorLabels || buildSectorLabelMap(state);
+  const symbols = watchlistSymbols || new Set(state.watchlist.map((row) => normalizeSymbol(row.symbol)));
   return `<section class="radar-search-result" aria-label="گزارش سریع سهم">
     <div class="section-head">
       <h2>گزارش سریع ${esc(stock.symbol)}</h2>
       <button type="button" class="link-btn" data-action="clear-radar-search">${icon('close', 15)} بستن</button>
     </div>
-    ${renderRadarCard(stock, state, watchlistSymbols, radarChangeInfo(state))}
+    ${renderRadarCard(stock, state, symbols, radarChangeInfo(state), labels)}
   </section>`;
 }
 
-function radarSearchMarkup(state) {
+function radarSearchMarkup(state, sectorLabels, watchlistSymbols) {
   const query = state.radarSearch?.query || '';
   return `<div class="radar-search">
     <div class="search-input-wrap">
@@ -160,12 +162,13 @@ function radarSearchMarkup(state) {
       <input type="text" id="radar-search" value="${esc(query)}" placeholder="جست‌وجوی نماد یا نام سهم برای دیدن گزارش سریع…" autocomplete="off" autocapitalize="off" spellcheck="false" aria-autocomplete="list" aria-controls="radar-search-suggestions" />
     </div>
     <div id="radar-search-suggestions" class="suggestions radar-suggestions" role="listbox" hidden></div>
-    <div id="radar-search-result">${renderRadarSearchResult(state)}</div>
+    <div id="radar-search-result">${renderRadarSearchResult(state, sectorLabels, watchlistSymbols)}</div>
   </div>`;
 }
 
 export function renderRadarView(state) {
   const baseStocks = state.radarBase || [];
+  const sectorLabels = buildSectorLabelMap(state);
   const filtered = applyRadarFilters(
     baseStocks,
     state.radarState.filters,
@@ -173,7 +176,7 @@ export function renderRadarView(state) {
     state.settings,
   );
   const filtersActive = isAnyRadarFilterEnabled(state.radarState.filters);
-  const chips = describeAppliedRadarState(state);
+  const chips = describeAppliedRadarState(state, sectorLabels);
   const hasAppliedState = chips.length > 0;
   const visibleCount = Math.max(40, state.radarState.visibleCount || 40);
   const visible = filtered.slice(0, visibleCount);
@@ -213,7 +216,7 @@ export function renderRadarView(state) {
     ${heading}
     ${renderNotices(state)}
     <div id="job-status">${renderJobStatus(state)}</div>
-    ${radarSearchMarkup(state)}
+    ${radarSearchMarkup(state, sectorLabels, watchlistSymbols)}
     <div class="radar-summary">
       <span class="summary-pill">${icon('radar', 15)} ${formatNumber(baseStocks.length)} سهم عادی</span>
       ${filtersActive ? `<span class="summary-pill summary-pill-accent">${formatNumber(filtered.length)} نتیجه</span>` : ''}
@@ -240,7 +243,7 @@ export function renderRadarView(state) {
           </div>
         </section>`
         : `<div class="radar-list">
-          ${visible.map((stock) => renderRadarCard(stock, state, watchlistSymbols, changeInfo)).join('')}
+          ${visible.map((stock) => renderRadarCard(stock, state, watchlistSymbols, changeInfo, sectorLabels)).join('')}
         </div>
         <div class="load-more-wrap">
           <span class="muted">نمایش ${formatNumber(visible.length)} از ${formatNumber(filtered.length)} سهم</span>

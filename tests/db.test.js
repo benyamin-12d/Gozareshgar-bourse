@@ -22,11 +22,11 @@ describe('migrations with node:sqlite', () => {
     await db.close();
   });
 
-  it('runs v0→v1→v2→v3 and is idempotent', async () => {
+  it('runs v0→v1→v2→v3→v4 and is idempotent', async () => {
     const first = await db.migrate();
-    expect(first).toBe(3);
+    expect(first).toBe(4);
     const version = await db.query('PRAGMA user_version');
-    expect(Number(version[0].user_version)).toBe(3);
+    expect(Number(version[0].user_version)).toBe(4);
     const tables = (await db.query("SELECT name FROM sqlite_master WHERE type='table'")).map((r) => r.name);
     for (const table of [
       'watchlist',
@@ -38,9 +38,10 @@ describe('migrations with node:sqlite', () => {
     ]) {
       expect(tables).toContain(table);
     }
+    expect(tables).not.toContain('queue_history');
     const columns = (await db.query('PRAGMA table_info(daily_volume)')).map((r) => r.name);
     expect(columns).toContain('close');
-    expect(await db.migrate()).toBe(3);
+    expect(await db.migrate()).toBe(4);
   });
 
   it('rolls back a failing migration and keeps user_version unchanged', async () => {
@@ -54,7 +55,7 @@ describe('migrations with node:sqlite', () => {
       },
     ];
     await expect(db.migrate(broken)).rejects.toThrow();
-    expect(Number((await db.query('PRAGMA user_version'))[0].user_version)).toBe(3);
+    expect(Number((await db.query('PRAGMA user_version'))[0].user_version)).toBe(4);
     const tables = (await db.query("SELECT name FROM sqlite_master WHERE type='table'")).map((r) => r.name);
     expect(tables).not.toContain('partial_table');
   });

@@ -119,4 +119,10 @@ export const MIGRATIONS = [
       FROM queue_history;
     `,
   },
+  {
+    version: 4,
+    sql: `
+      DROP TABLE IF EXISTS queue_history;
+    `,
+  },
 ];

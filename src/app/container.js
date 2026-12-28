@@ -4,6 +4,7 @@ import { createActionsService } from './actions.js';
 import { createCore } from './core.js';
 import { createRecompute } from './recompute.js';
 import { createCatalogService } from './services/catalogService.js';
+import { createMaintenanceService } from './services/maintenanceService.js';
 import { createMarketService } from './services/marketService.js';
 import { createQueueService } from './services/queueService.js';
 import { createSectorService } from './services/sectorService.js';
@@ -182,6 +183,7 @@ export function createAppServices({ store, api = defaultApi, createWorker, isOnl
     storageErrorMessage: core.storageErrorMessage,
     resolveStock: core.resolveStock,
     loadDerivedData: watchlist.loadDerivedData,
+    loadLocalState: session.loadLocalState,
     recomputeAll: recompute.recomputeAll,
     renderOverlays: view.renderOverlays,
     renderCurrentView: view.renderCurrentView,
@@ -201,6 +203,9 @@ export function createAppServices({ store, api = defaultApi, createWorker, isOnl
     cancelQueueBackfill: queue.cancelQueueBackfill,
   });
   svc.actions = actions;
+
+  const maintenance = createMaintenanceService({ state });
+  svc.maintenance = maintenance;
 
   return { store, state, core, recompute, ...svc };
 }

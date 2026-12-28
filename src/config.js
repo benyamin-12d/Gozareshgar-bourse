@@ -13,7 +13,7 @@ export const API_CONFIG = Object.freeze({
   RETRY_BASE_DELAY_MS: 700,
 });
 
-const appVersion = typeof globalThis.__APP_VERSION__ === 'string' ? globalThis.__APP_VERSION__ : '1.0.0';
+const appVersion = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : '1.0.0';
 
 export const APP_INFO = Object.freeze({
   version: appVersion,

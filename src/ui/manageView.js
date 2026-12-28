@@ -65,6 +65,16 @@ export function renderManageView(state) {
       ${rows.length ? `<button type="button" class="btn btn-primary" data-action="add-stock">${icon('plus', 18)} افزودن سهم</button>` : ''}
     </div>
     ${table}
+    <section class="backup-panel" aria-label="پشتیبان‌گیری و بازیابی">
+      <div class="backup-panel-text">
+        <strong>پشتیبان‌گیری و بازیابی</strong>
+        <span>واچ‌لیست، تنظیمات و وضعیت قواعد را در یک فایل JSON ذخیره کنید یا از فایل پشتیبان بازیابی کنید. همه‌چیز محلی می‌ماند.</span>
+      </div>
+      <div class="backup-actions">
+        <button type="button" class="btn btn-ghost" data-action="export-backup">${icon('database', 17)} پشتیبان‌گیری</button>
+        <button type="button" class="btn btn-ghost" data-action="import-backup">${icon('refresh', 17)} بازیابی از فایل پشتیبان</button>
+      </div>
+    </section>
     <div class="storage-note">
       ${icon('database', 18)}
       <div>

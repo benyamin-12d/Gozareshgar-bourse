@@ -13,6 +13,7 @@ import { esc } from '../utils/html.js';
 import { renderRadarSearchResult, renderRadarSearchSuggestions } from '../ui/radarView.js';
 import { testDirectConnection } from '../api.js';
 import { collectDiagnosticsSummary, formatDiagnosticsText } from './diagnostics.js';
+import { parseBackupFile, serializeBackup, summarizeBackupRestore } from '../domain/backup.js';
 
 const RADAR_PAGE_SIZE = 40;
 
@@ -22,6 +23,7 @@ export function createActionsService(deps) {
     storageErrorMessage,
     resolveStock,
     loadDerivedData,
+    loadLocalState,
     recomputeAll,
     renderOverlays,
     renderCurrentView,
@@ -272,7 +274,13 @@ export function createActionsService(deps) {
       errorBox.textContent = message;
       errorBox.hidden = false;
     }
-    if (focusElement) focusElement.focus();
+    document
+      .querySelectorAll('#stock-form [aria-invalid="true"]')
+      .forEach((element) => element.removeAttribute('aria-invalid'));
+    if (focusElement) {
+      focusElement.setAttribute('aria-invalid', 'true');
+      focusElement.focus();
+    }
   }
 
   async function saveStockForm(form) {
@@ -505,6 +513,119 @@ export function createActionsService(deps) {
     void runDiagnostics();
   }
 
+  function exportBackup() {
+    const payload = serializeBackup({
+      watchlist: state.watchlist,
+      settings: state.settings,
+      ruleToggles: state.toggles,
+    });
+    const stamp = String(payload.exportedAt).replace(/[-:]/g, '').slice(0, 13);
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `bourse-pwa-backup-${stamp}.json`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+    showToast('فایل پشتیبان ساخته شد.', 'success');
+  }
+
+  function openBackupImport() {
+    state.ui.sheet = null;
+    state.radarDraft = null;
+    state.ui.modal = { type: 'backupImport', draft: null, error: null };
+    renderOverlays();
+  }
+
+  async function loadBackupFile(file) {
+    if (!file || state.ui.modal?.type !== 'backupImport') return;
+    let text = '';
+    try {
+      text = await file.text();
+    } catch {
+      state.ui.modal = {
+        type: 'backupImport',
+        draft: null,
+        error: 'خواندن فایل پشتیبان ممکن نشد. دوباره تلاش کنید.',
+      };
+      renderOverlays();
+      return;
+    }
+    const parsed = parseBackupFile(text);
+    if (!parsed.ok) {
+      state.ui.modal = { type: 'backupImport', draft: null, error: parsed.message };
+      renderOverlays();
+      return;
+    }
+    const draft = {
+      backup: parsed.value,
+      fileName: file.name || 'backup.json',
+      replaceWatchlist: false,
+      summary: summarizeBackupRestore({
+        existingWatchlist: state.watchlist,
+        backup: parsed.value,
+        replaceWatchlist: false,
+      }),
+    };
+    state.ui.modal = { type: 'backupImport', draft, error: null };
+    renderOverlays();
+  }
+
+  function toggleBackupReplace(checked) {
+    const modal = state.ui.modal;
+    if (modal?.type !== 'backupImport' || !modal.draft) return;
+    const draft = {
+      ...modal.draft,
+      replaceWatchlist: Boolean(checked),
+    };
+    draft.summary = summarizeBackupRestore({
+      existingWatchlist: state.watchlist,
+      backup: draft.backup,
+      replaceWatchlist: draft.replaceWatchlist,
+    });
+    state.ui.modal = { ...modal, draft, error: null };
+    renderOverlays();
+  }
+
+  async function confirmBackupImport() {
+    const modal = state.ui.modal;
+    if (modal?.type !== 'backupImport' || !modal.draft) return;
+    const draft = modal.draft;
+    try {
+      await state.repo.applyBackup({
+        watchlist: draft.backup.watchlist,
+        settings: draft.backup.settings,
+        ruleToggles: draft.backup.ruleToggles,
+        replaceWatchlist: draft.replaceWatchlist,
+      });
+      state.ui.modal = null;
+      state.ui.sheet = null;
+      state.radarDraft = null;
+      state.radarDirty = true;
+      await loadLocalState();
+      recomputeAll();
+      renderOverlays();
+      renderHeader();
+      if (state.view === 'radar') state.radarState = { filters: null, sort: null, visibleCount: 40 };
+      renderCurrentView();
+      state.watchlistBackoffUntil = 0;
+      showToast(
+        `بازیابی انجام شد: ${formatNumber(draft.backup.watchlist.length)} سهم، ${formatNumber(Object.keys(draft.backup.settings).length)} تنظیم و ${formatNumber(Object.keys(draft.backup.ruleToggles).length)} قاعده.`,
+        'success',
+      );
+      void kickWatchlistJob({ force: false });
+    } catch (error) {
+      state.ui.modal = {
+        type: 'backupImport',
+        draft,
+        error: `بازیابی ناموفق بود؛ هیچ تغییری ذخیره نشد. ${storageErrorMessage(error)}`,
+      };
+      renderOverlays();
+    }
+  }
+
   function handleAction(actionEl) {
     const action = actionEl.dataset.action;
     switch (action) {
@@ -523,6 +644,15 @@ export function createActionsService(deps) {
         break;
       case 'copy-diagnostics':
         void copyDiagnostics();
+        break;
+      case 'export-backup':
+        exportBackup();
+        break;
+      case 'import-backup':
+        openBackupImport();
+        break;
+      case 'confirm-backup-import':
+        void confirmBackupImport();
         break;
       case 'close-modal':
       case 'close-sheet':
@@ -639,6 +769,15 @@ export function createActionsService(deps) {
         void handleSettingChange(target);
         return;
       }
+      if (target.id === 'backup-file') {
+        const file = target.files && target.files[0];
+        void loadBackupFile(file);
+        return;
+      }
+      if (target.id === 'backup-replace') {
+        toggleBackupReplace(target.checked);
+        return;
+      }
       if (target.matches('[data-pe-toggle]')) {
         document.getElementById('pe-fields')?.classList.toggle('hidden', !target.checked);
         return;
@@ -669,6 +808,7 @@ export function createActionsService(deps) {
         };
         updateRadarSearchUi();
       }
+      if (target.closest?.('#stock-form')) target.removeAttribute?.('aria-invalid');
     });
 
     document.addEventListener('keydown', (event) => {
@@ -730,5 +870,10 @@ export function createActionsService(deps) {
     runDiagnostics,
     copyDiagnostics,
     openDiagnostics,
+    exportBackup,
+    openBackupImport,
+    loadBackupFile,
+    toggleBackupReplace,
+    confirmBackupImport,
   };
 }

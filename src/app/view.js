@@ -5,6 +5,14 @@ import { renderManageView } from '../ui/manageView.js';
 import { renderConditionsView } from '../ui/conditionsView.js';
 import { renderModalOverlay, renderSheetOverlay } from '../ui/overlays.js';
 import { esc } from '../utils/html.js';
+import { createFocusManager } from './focusManager.js';
+
+const VIEW_TITLES = {
+  daily: 'گزارش روزانه',
+  radar: 'رادار بازار',
+  manage: 'مدیریت سهام',
+  conditions: 'شرایط گزارش',
+};
 
 export function createViewService(deps) {
   const {
@@ -20,7 +28,25 @@ export function createViewService(deps) {
     kickVolumeJob,
   } = deps;
 
+  const focusManager = createFocusManager();
+  let jobWasRunning = false;
+
+  function updateDocumentTitle() {
+    if (typeof document === 'undefined') return;
+    const label = VIEW_TITLES[state.view] || 'گزارش‌گر بورس';
+    document.title = `${label} | گزارش‌گر بورس`;
+  }
+
+  function announce(message) {
+    if (typeof document === 'undefined' || !message) return;
+    const region = document.getElementById('live-region');
+    if (!region) return;
+    region.textContent = '';
+    region.textContent = message;
+  }
+
   function renderShell() {
+    focusManager.reset();
     const app = document.getElementById('app');
     app.innerHTML = `
     <header class="app-header" id="app-header"></header>
@@ -29,6 +55,7 @@ export function createViewService(deps) {
     <div id="modal-root"></div>
     <div id="sheet-root"></div>
     <div id="toast-root" class="toast-root" aria-live="polite"></div>
+    <div id="live-region" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
   `;
   }
 
@@ -68,7 +95,14 @@ export function createViewService(deps) {
       html = renderRadarView(state);
     } else if (state.view === 'manage') html = renderManageView(state);
     else html = renderConditionsView(state);
+    const previousFocus = document.activeElement;
+    const focusInsideView = previousFocus && root.contains(previousFocus) ? previousFocus.id : null;
     root.innerHTML = html;
+    updateDocumentTitle();
+    if (focusInsideView) {
+      const restored = document.getElementById(focusInsideView);
+      if (restored && root.contains(restored)) restored.focus({ preventScroll: true });
+    }
   }
 
   function requestViewRender() {
@@ -92,11 +126,21 @@ export function createViewService(deps) {
   function renderOverlays() {
     const modalRoot = document.getElementById('modal-root');
     const sheetRoot = document.getElementById('sheet-root');
+    const activeBefore = document.activeElement;
+    const focusInsideOverlay =
+      activeBefore &&
+      ((modalRoot && modalRoot.contains(activeBefore)) || (sheetRoot && sheetRoot.contains(activeBefore)));
+    const preferredFocusId = focusInsideOverlay ? activeBefore.id || null : null;
     if (modalRoot) modalRoot.innerHTML = renderModalOverlay(state);
     if (sheetRoot) sheetRoot.innerHTML = renderSheetOverlay(state);
     const locked = hasOpenOverlay();
     document.documentElement.classList.toggle('overlay-open', locked);
     document.body.classList.toggle('overlay-open', locked);
+    const dialogRoot =
+      modalRoot?.querySelector('[role="dialog"], [role="alertdialog"]') ||
+      sheetRoot?.querySelector('[role="dialog"], [role="alertdialog"]') ||
+      null;
+    focusManager.sync({ root: dialogRoot, preferredFocusId });
     if (!locked && state.pendingViewRender) requestViewRender();
   }
 
@@ -111,6 +155,26 @@ export function createViewService(deps) {
   function updateJobStatus() {
     const el = document.getElementById('job-status');
     if (el) el.innerHTML = renderJobStatus(state);
+    const running = Boolean(
+      state.marketLoading ||
+      state.watchlistJob?.running ||
+      state.sectorRefresh?.running ||
+      state.volumeBuild?.running ||
+      state.queueBackfill?.running,
+    );
+    if (jobWasRunning && !running) {
+      const hasError = Boolean(
+        state.marketError ||
+        state.derivedErrors?.watchlist ||
+        state.derivedErrors?.sectors ||
+        state.derivedErrors?.volumes ||
+        state.watchlistJob?.error ||
+        state.volumeBuild?.error ||
+        state.sectorRefresh?.error,
+      );
+      announce(hasError ? 'به‌روزرسانی پس‌زمینه با خطا پایان یافت.' : 'به‌روزرسانی پس‌زمینه پایان یافت.');
+    }
+    jobWasRunning = running;
   }
 
   function showToast(message, tone = 'info') {
@@ -151,6 +215,7 @@ export function createViewService(deps) {
     state.view = view;
     renderNav();
     renderCurrentView();
+    announce(`${VIEW_TITLES[view] || view} نمایش داده شد.`);
     window.scrollTo({ top: 0, behavior: 'auto' });
     if (view === 'daily' || view === 'radar') {
       if (view === 'daily') void kickWatchlistJob({ force: false });
@@ -212,5 +277,7 @@ export function createViewService(deps) {
     setView,
     maybeAutoRefresh,
     startTimers,
+    announce,
+    focusManager,
   };
 }

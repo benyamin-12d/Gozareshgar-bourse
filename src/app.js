@@ -11,7 +11,7 @@ import { Repository } from './db/repository.js';
 const store = createStore(createInitialState());
 const state = store.getState();
 const services = createAppServices({ store, api });
-const { core, session, market, view, actions } = services;
+const { core, session, market, view, actions, maintenance } = services;
 installErrorHandlers({ state, showToast: view.showToast });
 
 const TEST_HOOKS_ENABLED = Boolean(import.meta.env.DEV || import.meta.env.VITE_E2E_HOOKS === '1');
@@ -144,6 +144,7 @@ async function initializeApp(deps) {
   view.renderAll();
   state.marketStatus = core.fallbackLocalStatus(state.now);
   view.startTimers();
+  void maintenance.runCacheRetention();
   if (core.isOnline()) {
     void market.refreshMarket({ manual: false, reason: 'boot' });
   } else {

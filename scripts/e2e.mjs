@@ -182,7 +182,7 @@ function createHelpers({ page, context, state, baseURL, pass }) {
   };
 
   const closeSheet = async () => {
-    await page.click('#sheet-root [data-action="close-sheet"]');
+    await page.click('#sheet-root .sheet-head [data-action="close-sheet"]');
     await page.waitForSelector('#sheet-root .sheet', { state: 'detached' });
   };
 
@@ -214,6 +214,7 @@ async function runScenario(browser, scenario, baseURL) {
     locale: 'fa-IR',
     timezoneId: 'Asia/Tehran',
     serviceWorkers: 'allow',
+    acceptDownloads: true,
   });
   const state = createFixtureState(scenario.state || {});
   await context.addInitScript(clockInit, { fixedNow: new Date(scenario.now || DEFAULT_NOW).getTime() });

@@ -49,8 +49,52 @@ export function isValidNumber(value) {
   return typeof value === 'number' && Number.isFinite(value);
 }
 
+const numberFormatCache = new Map();
+const dateTimeFormatCache = new Map();
+let NumberFormatCtor = Intl.NumberFormat;
+let DateTimeFormatCtor = Intl.DateTimeFormat;
+
+/**
+ * قلاب تست/تزریق برای شمارش ساخت Intl formatterها؛ بدون آرگومان به حالت پیش‌فرض برمی‌گردد.
+ * @param {{NumberFormat?: typeof Intl.NumberFormat, DateTimeFormat?: typeof Intl.DateTimeFormat}} [ctors]
+ */
+export function setFormatIntlFactoryForTests(ctors = {}) {
+  NumberFormatCtor = ctors.NumberFormat || Intl.NumberFormat;
+  DateTimeFormatCtor = ctors.DateTimeFormat || Intl.DateTimeFormat;
+  numberFormatCache.clear();
+  dateTimeFormatCache.clear();
+}
+
+function optionsKey(locale, options = {}) {
+  const entries = Object.keys(options)
+    .filter((key) => options[key] !== undefined)
+    .sort()
+    .map((key) => `${key}:${String(options[key])}`);
+  return `${locale}|${entries.join('|')}`;
+}
+
+function getNumberFormatter(locale, options) {
+  const key = optionsKey(locale, options);
+  let formatter = numberFormatCache.get(key);
+  if (!formatter) {
+    formatter = new NumberFormatCtor(locale, options);
+    numberFormatCache.set(key, formatter);
+  }
+  return formatter;
+}
+
+function getDateTimeFormatter(locale, options) {
+  const key = optionsKey(locale, options);
+  let formatter = dateTimeFormatCache.get(key);
+  if (!formatter) {
+    formatter = new DateTimeFormatCtor(locale, options);
+    dateTimeFormatCache.set(key, formatter);
+  }
+  return formatter;
+}
+
 function numberFormatter(options) {
-  return new Intl.NumberFormat('fa-IR', options);
+  return getNumberFormatter('fa-IR', options);
 }
 
 export function formatNumber(value, { min = 0, max = 0 } = {}) {
@@ -123,13 +167,13 @@ export function formatJalaliDate(dateInput, { weekday = true } = {}) {
     timeZone: 'Asia/Tehran',
   };
   if (weekday) options.weekday = 'long';
-  return new Intl.DateTimeFormat('fa-IR-u-ca-persian', options).format(date);
+  return getDateTimeFormatter('fa-IR-u-ca-persian', options).format(date);
 }
 
 function formatTehranTime(dateInput, { seconds = true } = {}) {
   const date = dateInput instanceof Date ? dateInput : new Date(dateInput);
   if (Number.isNaN(date.getTime())) return '—';
-  return new Intl.DateTimeFormat('fa-IR', {
+  return getDateTimeFormatter('fa-IR', {
     hour: '2-digit',
     minute: '2-digit',
     second: seconds ? '2-digit' : undefined,
@@ -141,7 +185,7 @@ function formatTehranTime(dateInput, { seconds = true } = {}) {
 export function formatDateTimeFa(dateInput) {
   const date = dateInput instanceof Date ? dateInput : new Date(dateInput);
   if (Number.isNaN(date.getTime())) return '—';
-  const day = new Intl.DateTimeFormat('fa-IR-u-ca-persian', {
+  const day = getDateTimeFormatter('fa-IR-u-ca-persian', {
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
@@ -158,7 +202,7 @@ export function formatTradeDate(compactDate) {
   const day = Number(text.slice(6, 8));
   const date = new Date(Date.UTC(year, month - 1, day, 12));
   if (Number.isNaN(date.getTime())) return '—';
-  return new Intl.DateTimeFormat('fa-IR-u-ca-persian', {
+  return getDateTimeFormatter('fa-IR-u-ca-persian', {
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',

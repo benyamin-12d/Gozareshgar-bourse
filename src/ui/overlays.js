@@ -37,7 +37,7 @@ function renderStockFormModal(modal) {
           <div class="form-field">
             <label for="stock-symbol">نماد <span class="req">*</span></label>
             <div class="search-input-wrap">
-              <input type="text" id="stock-symbol" value="${esc(draft.symbol || '')}" placeholder="مثلاً فولاد" autocomplete="off" autocapitalize="off" spellcheck="false" aria-autocomplete="list" aria-controls="symbol-suggestions" />
+              <input type="text" id="stock-symbol" value="${esc(draft.symbol || '')}" placeholder="مثلاً فولاد" autocomplete="off" autocapitalize="off" spellcheck="false" aria-autocomplete="list" aria-controls="symbol-suggestions" aria-describedby="symbol-hint modal-error" aria-required="true" data-autofocus />
               <span class="search-input-icon">${icon('search', 18)}</span>
             </div>
             <div id="symbol-suggestions" class="suggestions" role="listbox" hidden></div>
@@ -47,14 +47,14 @@ function renderStockFormModal(modal) {
             <div class="form-field">
               <label for="stock-buy">قیمت هدف خرید <span class="label-soft">(تارگت خرید)</span></label>
               <div class="input-with-unit">
-                <input type="text" id="stock-buy" class="text-input num-input" value="${esc(inputNumberValue(draft.buy_price))}" inputmode="decimal" autocomplete="off" placeholder="اختیاری" />
+                <input type="text" id="stock-buy" class="text-input num-input" value="${esc(inputNumberValue(draft.buy_price))}" inputmode="decimal" autocomplete="off" placeholder="اختیاری" aria-describedby="modal-error" />
                 <span class="input-unit">ریال</span>
               </div>
             </div>
             <div class="form-field">
               <label for="stock-sale">قیمت هدف فروش <span class="label-soft">(تارگت فروش)</span></label>
               <div class="input-with-unit">
-                <input type="text" id="stock-sale" class="text-input num-input" value="${esc(inputNumberValue(draft.sale_price))}" inputmode="decimal" autocomplete="off" placeholder="اختیاری" />
+                <input type="text" id="stock-sale" class="text-input num-input" value="${esc(inputNumberValue(draft.sale_price))}" inputmode="decimal" autocomplete="off" placeholder="اختیاری" aria-describedby="modal-error" />
                 <span class="input-unit">ریال</span>
               </div>
             </div>
@@ -80,7 +80,7 @@ function renderStockFormModal(modal) {
               <div class="form-field">
                 <label for="pe-pct">آستانهٔ نزدیکی به P/E صنعت</label>
                 <div class="input-with-unit">
-                  <input type="text" id="pe-pct" class="text-input num-input" value="${esc(inputNumberValue(pePct))}" inputmode="decimal" autocomplete="off" placeholder="مثلاً ۱۰" />
+                  <input type="text" id="pe-pct" class="text-input num-input" value="${esc(inputNumberValue(pePct))}" inputmode="decimal" autocomplete="off" placeholder="مثلاً ۱۰" aria-describedby="modal-error" />
                   <span class="input-unit">٪</span>
                 </div>
                 <small class="form-hint">مثال: P/E صنعت ۲۰ و آستانهٔ ۱۰٪ در جهت ارزان‌تر ⇒ P/E بین ۱۸ تا ۲۰ (نزدیک/رسیدن) و ۲۰ تا ۲۲ (عبور نزدیک) هشدار می‌دهد؛ P/E زیر ۱۸ هشدار نزدیکی ندارد.</small>
@@ -114,8 +114,8 @@ function renderDeleteModal(modal) {
         <p class="confirm-text">نماد <strong>${esc(row.symbol)}</strong> از واچ‌لیست محلی حذف می‌شود. تاریخچهٔ صف و کش‌های محاسباتی این نماد در پایگاه داده باقی می‌ماند و در صورت افزودن مجدد قابل استفاده است.</p>
       </div>
       <div class="modal-actions">
-        <button type="button" class="btn btn-danger" data-action="confirm-delete" data-id="${row.id}">${icon('trash', 17)} حذف سهم</button>
-        <button type="button" class="btn btn-ghost" data-action="close-modal">انصراف</button>
+          <button type="button" class="btn btn-danger" data-action="confirm-delete" data-id="${row.id}">${icon('trash', 17)} حذف سهم</button>
+          <button type="button" class="btn btn-ghost" data-action="close-modal" data-autofocus>انصراف</button>
       </div>
     </div>
   </div>`;
@@ -195,7 +195,58 @@ function renderDiagnosticsModal(state) {
         </div>
       </div>
       <div class="modal-actions">
-        <button type="button" class="btn btn-primary" data-action="retry-diagnostics" ${diag.status === 'loading' ? 'disabled' : ''}>${icon('refresh', 17)} تست مجدد</button>
+        <button type="button" class="btn btn-primary" data-action="retry-diagnostics" ${diag.status === 'loading' ? 'disabled' : ''} ${diag.status === 'loading' ? '' : 'data-autofocus'}>${icon('refresh', 17)} تست مجدد</button>
+        <button type="button" class="btn btn-ghost" data-action="close-modal">بستن</button>
+      </div>
+    </div>
+  </div>`;
+}
+
+function renderBackupImportModal(modal) {
+  const draft = modal.draft || null;
+  const error = modal.error || '';
+  const summary = draft?.summary;
+  return `<div class="overlay">
+    <button type="button" class="overlay-backdrop" data-action="close-modal" aria-label="بستن پنجره"></button>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="backup-modal-title">
+      <div class="modal-head">
+        <div>
+          <h2 id="backup-modal-title">بازیابی از فایل پشتیبان</h2>
+          <p>فایل پشتیبانی که با «پشتیبان‌گیری» ساخته شده را انتخاب کنید. پیش از اعمال، خلاصهٔ تغییرات نمایش داده می‌شود.</p>
+        </div>
+        <button type="button" class="icon-btn" data-action="close-modal" aria-label="بستن">${icon('close', 20)}</button>
+      </div>
+      <div class="modal-body">
+        <div id="backup-error" class="form-error" role="alert" ${error ? '' : 'hidden'}>${esc(error)}</div>
+        <div class="form-field">
+          <label for="backup-file">فایل پشتیبان (JSON)</label>
+          <input type="file" id="backup-file" accept="application/json,.json" aria-describedby="backup-error" data-autofocus />
+          <p class="field-hint">خروجی سیستمی برنامه؛ محتوای فایل پیش از اعمال به‌طور کامل اعتبارسنجی می‌شود.</p>
+        </div>
+        ${
+          draft && summary
+            ? `<div class="backup-preview" id="backup-preview">
+                <p class="backup-file-name">${icon('info', 15)} فایل: <strong class="ltr">${esc(draft.fileName)}</strong></p>
+                <ul class="backup-summary-list">
+                  <li>واچ‌لیست: ${formatNumber(summary.add)} افزوده، ${formatNumber(summary.update)} به‌روزرسانی${
+                    draft.replaceWatchlist
+                      ? `، ${formatNumber(summary.remove)} حذف`
+                      : `، ${formatNumber(summary.keepExisting)} سهم فعلی حفظ می‌شود`
+                  }</li>
+                  <li>تنظیمات: ${formatNumber(summary.settingsCount)} مورد</li>
+                  <li>قواعد: ${formatNumber(summary.rulesCount)} مورد</li>
+                </ul>
+                <label class="check-row" for="backup-replace">
+                  <input type="checkbox" id="backup-replace" ${draft.replaceWatchlist ? 'checked' : ''} />
+                  <span class="check-box" aria-hidden="true">${icon('check', 14)}</span>
+                  <span class="check-text"><strong>جایگزینی کامل واچ‌لیست</strong><small>در حالت پیش‌فرض، سهم‌های فایل اضافه یا به‌روزرسانی می‌شوند و سهم‌های فعلی دیگر حفظ می‌شوند. با این گزینه، واچ‌لیست فعلی کاملاً با فایل جایگزین می‌شود.</small></span>
+                </label>
+                <button type="button" class="btn btn-primary" data-action="confirm-backup-import">${icon('check', 17)} اعمال بازیابی</button>
+              </div>`
+            : ''
+        }
+      </div>
+      <div class="modal-actions">
         <button type="button" class="btn btn-ghost" data-action="close-modal">بستن</button>
       </div>
     </div>
@@ -208,6 +259,7 @@ export function renderModalOverlay(state) {
   if (modal.type === 'stockForm') return renderStockFormModal(modal);
   if (modal.type === 'confirmDelete') return renderDeleteModal(modal);
   if (modal.type === 'diagnostics') return renderDiagnosticsModal(state);
+  if (modal.type === 'backupImport') return renderBackupImportModal(modal);
   return '';
 }
 
@@ -223,7 +275,7 @@ function renderFilterFieldInput(filter, field, value, state) {
   if (field.type === 'select') {
     return `<div class="form-field">
       <label for="${esc(id)}">${esc(label)}</label>
-      <select id="${esc(id)}" class="select-input">
+      <select id="${esc(id)}" class="select-input" aria-describedby="filter-error">
         ${(field.options || [])
           .map(
             (option) =>
@@ -242,7 +294,7 @@ function renderFilterFieldInput(filter, field, value, state) {
     }
     return `<div class="form-field">
       <label for="${esc(id)}">${esc(label)}</label>
-      <select id="${esc(id)}" class="select-input">
+      <select id="${esc(id)}" class="select-input" aria-describedby="filter-error">
         <option value="">${esc(field.placeholder || 'انتخاب کنید…')}</option>
         ${options
           .map(
@@ -257,7 +309,7 @@ function renderFilterFieldInput(filter, field, value, state) {
   return `<div class="form-field">
     <label for="${esc(id)}">${esc(label)}</label>
     <div class="input-with-unit">
-      <input id="${esc(id)}" class="text-input num-input" type="text" inputmode="decimal" autocomplete="off" value="${esc(inputNumberValue(current))}" placeholder="${esc(field.placeholder || '')}" />
+      <input id="${esc(id)}" class="text-input num-input" type="text" inputmode="decimal" autocomplete="off" value="${esc(inputNumberValue(current))}" placeholder="${esc(field.placeholder || '')}" aria-describedby="filter-error" />
       ${field.unit ? `<span class="input-unit">${esc(field.unit)}</span>` : ''}
     </div>
   </div>`;
@@ -297,7 +349,7 @@ function renderFilterSheet(state) {
           <h2 id="filter-sheet-title">فیلتر و مرتب‌سازی رادار</h2>
           <p>تا وقتی دکمهٔ «اعمال» را نزنید، هیچ فیلتر یا مرتب‌سازی تغییر نمی‌کند.</p>
         </div>
-        <button type="button" class="icon-btn" data-action="close-sheet" aria-label="بستن">${icon('close', 20)}</button>
+        <button type="button" class="icon-btn" data-action="close-sheet" aria-label="بستن" data-autofocus>${icon('close', 20)}</button>
       </div>
       <form id="radar-filter-form" data-form="radar-filter" novalidate>
         <div class="sheet-body">

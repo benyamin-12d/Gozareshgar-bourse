@@ -30,6 +30,7 @@
     "src/workers/**/*.js",
     "src/app/store.js",
     "src/app/errorReporting.js",
+    "src/app/focusManager.js",
     "src/app/swUpdate.js",
     "src/app/tabCoordinator.js",
     "src/app/diagnostics.js",

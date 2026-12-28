@@ -28,9 +28,10 @@ const browserAndWorker = {
   ...globals.browser,
   ...globals.worker,
   ...globals.es2024,
+  __APP_VERSION__: 'readonly',
 };
 
-const nodeFiles = ['scripts/**/*.mjs', 'tests/**/*.js', 'tools/**/*.mjs', '*.config.js'];
+const nodeFiles = ['scripts/**/*.mjs', 'tests/**/*.js', 'tests/**/*.mjs', 'tools/**/*.mjs', '*.config.js'];
 
 const noRestrictedForDomain = {
   patterns: [

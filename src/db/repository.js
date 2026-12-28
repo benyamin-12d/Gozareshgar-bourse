@@ -459,6 +459,136 @@ export class Repository {
   }
 
   /**
+   * هرس کش‌های قدیمی غیرواچ‌لیست و ردیف‌های قدیمی تاریخچهٔ صف.
+   * daily_volume به سقف ۱۲۰ روز خود متکی است و sector_pe_cache هرس نمی‌شود.
+   * @param {{keepCodes?: string[], nowIso?: string, staleDays?: number, queueKeepDates?: number}} [options]
+   */
+  async pruneCaches({
+    keepCodes = [],
+    nowIso = new Date().toISOString(),
+    staleDays = 30,
+    queueKeepDates = 240,
+  } = {}) {
+    const nowMs = Date.parse(nowIso);
+    const safeDays = Math.max(0, Number(staleDays) || 0);
+    const cutoffIso = Number.isFinite(nowMs)
+      ? new Date(nowMs - safeDays * 24 * 60 * 60 * 1000).toISOString()
+      : String(nowIso);
+    const codes = [...new Set((keepCodes || []).map((code) => String(code)).filter(Boolean))];
+    const placeholders = codes.map(() => '?').join(', ');
+    const deleteOld = async (table) => {
+      const where = codes.length ? `updated_at < ? AND ins_code NOT IN (${placeholders})` : 'updated_at < ?';
+      try {
+        const result = await this.db.run(`DELETE FROM ${table} WHERE ${where}`, [cutoffIso, ...codes]);
+        return Number(result?.changes ?? result?.rowsAffected ?? 0) || 0;
+      } catch {
+        return 0;
+      }
+    };
+    const priceHistory = await deleteOld('price_history_cache');
+    const flowCache = await deleteOld('real_flow_cache');
+    const instrumentInfo = await deleteOld('instrument_info_cache');
+    let queueRows = 0;
+    const keepDates = Math.floor(Number(queueKeepDates) || 0);
+    if (keepDates >= 1) {
+      try {
+        const result = await this.db.run(
+          `DELETE FROM queue_daily_history WHERE trade_date NOT IN (
+             SELECT DISTINCT trade_date FROM queue_daily_history ORDER BY trade_date DESC LIMIT ?
+           )`,
+          [keepDates],
+        );
+        queueRows = Number(result?.changes ?? result?.rowsAffected ?? 0) || 0;
+      } catch {
+        queueRows = 0;
+      }
+    }
+    return { priceHistory, flowCache, instrumentInfo, queueRows };
+  }
+
+  /**
+   * اعمال اتمیک پشتیبان (واچ‌لیست، تنظیمات، قواعد) در یک تراکنش.
+   * @param {{watchlist?: any[], settings?: Record<string, any>, ruleToggles?: Record<string, boolean>, replaceWatchlist?: boolean, now?: Date}} backup
+   */
+  async applyBackup({
+    watchlist = [],
+    settings = {},
+    ruleToggles = {},
+    replaceWatchlist = false,
+    now = new Date(),
+  } = {}) {
+    const iso = now instanceof Date ? now.toISOString() : String(now);
+    const statements = [];
+    if (replaceWatchlist) {
+      statements.push({ sql: 'DELETE FROM watchlist', params: [] });
+    }
+    for (const row of watchlist || []) {
+      const symbol = String(row?.symbol ?? '').trim();
+      if (!symbol) continue;
+      const peDir = row.pe_cond_dir === 'cheaper' || row.pe_cond_dir === 'expensive' ? row.pe_cond_dir : null;
+      const pePct = peDir && Number.isFinite(Number(row.pe_cond_pct)) ? Number(row.pe_cond_pct) : null;
+      const buyPrice =
+        row.buy_price === null || row.buy_price === undefined || row.buy_price === ''
+          ? null
+          : Number(row.buy_price);
+      const salePrice =
+        row.sale_price === null || row.sale_price === undefined || row.sale_price === ''
+          ? null
+          : Number(row.sale_price);
+      const params = [
+        symbol,
+        row.ins_code ?? null,
+        row.name ?? '',
+        Number.isFinite(buyPrice) ? buyPrice : null,
+        Number.isFinite(salePrice) ? salePrice : null,
+        row.note ?? '',
+        peDir,
+        pePct,
+      ];
+      if (replaceWatchlist) {
+        statements.push({
+          sql: `INSERT INTO watchlist(symbol, ins_code, name, buy_price, sale_price, note, pe_cond_dir, pe_cond_pct, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          params: [...params, iso, iso],
+        });
+      } else {
+        statements.push({
+          sql: `INSERT INTO watchlist(symbol, ins_code, name, buy_price, sale_price, note, pe_cond_dir, pe_cond_pct, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(symbol) DO UPDATE SET
+                  ins_code = excluded.ins_code,
+                  name = excluded.name,
+                  buy_price = excluded.buy_price,
+                  sale_price = excluded.sale_price,
+                  note = excluded.note,
+                  pe_cond_dir = excluded.pe_cond_dir,
+                  pe_cond_pct = excluded.pe_cond_pct,
+                  updated_at = excluded.updated_at`,
+          params: [...params, iso, iso],
+        });
+      }
+    }
+    for (const [key, value] of Object.entries(settings || {})) {
+      statements.push({
+        sql: 'INSERT INTO settings(key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value',
+        params: [key, JSON.stringify(value)],
+      });
+    }
+    for (const [ruleId, enabled] of Object.entries(ruleToggles || {})) {
+      statements.push({
+        sql: 'INSERT INTO rule_toggles(rule_id, enabled) VALUES (?, ?) ON CONFLICT(rule_id) DO UPDATE SET enabled = excluded.enabled',
+        params: [ruleId, enabled ? 1 : 0],
+      });
+    }
+    if (statements.length > 0) await this.db.batch(statements);
+    return {
+      watchlist: (watchlist || []).length,
+      settings: Object.keys(settings || {}).length,
+      ruleToggles: Object.keys(ruleToggles || {}).length,
+    };
+  }
+
+  /**
    * خلاصهٔ تشخیص پایگاه داده: شمارش ردیف‌های جدول‌ها، نسخهٔ طرح و حجم تقریبی.
    * @returns {Promise<{tables: Record<string, number|null>, schemaVersion: number, sizeBytes: number|null}>}
    */
