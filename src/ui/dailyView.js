@@ -21,7 +21,8 @@ function peGapMarkup(gap) {
 }
 
 function changeNDaysMarkup(stock) {
-  if (!Number.isFinite(stock.changeNDays)) return '<span class="muted">دادهٔ کافی برای تغییر قیمت موجود نیست</span>';
+  if (!Number.isFinite(stock.changeNDays))
+    return '<span class="muted">دادهٔ کافی برای تغییر قیمت موجود نیست</span>';
   return `<span class="muted">تغییر ${formatNumber(stock.changeDays)} روزه:</span> <strong class="${toneClass(stock.changeNDays)}">${formatPercent(stock.changeNDays, { signed: true, digits: 2 })}</strong>`;
 }
 
@@ -69,8 +70,24 @@ function renderSummary(report) {
   const c = report.counts;
   return `<section class="summary-grid" aria-label="خلاصه وضعیت واچ‌لیست">
     ${summaryTile('سهم در واچ‌لیست', formatNumber(c.total), c.unavailable ? `${formatNumber(c.unavailable)} نماد بدون داده` : '', 'manage')}
-    ${summaryTile('مثبت / منفی', splitSummaryValue([['مثبت', c.positive, 'positive'], ['منفی', c.negative, 'negative']]), 'بر اساس درصد تغییر', 'trendUp')}
-    ${summaryTile('صف خرید / صف فروش', splitSummaryValue([['خرید', c.buyQueues, 'positive'], ['فروش', c.sellQueues, 'negative']]), '', 'target')}
+    ${summaryTile(
+      'مثبت / منفی',
+      splitSummaryValue([
+        ['مثبت', c.positive, 'positive'],
+        ['منفی', c.negative, 'negative'],
+      ]),
+      'بر اساس درصد تغییر',
+      'trendUp',
+    )}
+    ${summaryTile(
+      'صف خرید / صف فروش',
+      splitSummaryValue([
+        ['خرید', c.buyQueues, 'positive'],
+        ['فروش', c.sellQueues, 'negative'],
+      ]),
+      '',
+      'target',
+    )}
     ${summaryTile('هشدارها', formatNumber(c.warnings), 'قواعد هشدار فعال', 'alert', c.warnings > 0 ? 'tone-warning' : '')}
     ${summaryTile('اخطارها', formatNumber(c.alerts), 'جهش حجم یا صف', 'alert', c.alerts > 0 ? 'tone-alert' : '')}
     ${summaryTile('نزدیک به هدف فروش', formatNumber(c.nearSale), 'در محدودهٔ آستانه', 'trendUp')}
@@ -140,8 +157,7 @@ function queueBlock(stock, item, state) {
       capturedAt && !state?.sessionInfo?.isLive
         ? `<div class="sub">زمان ثبت صف: ${formatDateTimeFa(capturedAt)}</div>`
         : '';
-    const coverage =
-      stock.queueCoverage || state?.queueCoverage?.get?.(String(stock.insCode)) || null;
+    const coverage = stock.queueCoverage || state?.queueCoverage?.get?.(String(stock.insCode)) || null;
     const historyIncomplete = Boolean(coverage && coverage.total > 0 && coverage.missing > 0);
     const historyLines = hasAvg
       ? `<div class="sub queue-history-line">میانگین ${formatNumber(windowDays)} روزهٔ صف (${formatNumber(stats.count)} روز صف‌دار): ${formatVolume(stats.avgVolume)}</div>
@@ -188,7 +204,8 @@ function flowBlock(stock, settings) {
       : flow.verdict === 'seller'
         ? 'سرانه فروش حقیقی بیشتر'
         : 'سرانه خرید و فروش حقیقی برابر';
-  const verdictTone = flow.verdict === 'buyer' ? 'positive' : flow.verdict === 'seller' ? 'negative' : 'neutral';
+  const verdictTone =
+    flow.verdict === 'buyer' ? 'positive' : flow.verdict === 'seller' ? 'negative' : 'neutral';
   return `<div class="flow-line">
       <span class="flow-verdict ${verdictTone}">${verdictLabel}</span>
       <span class="sub">${formatNumber(flow.validDays)} روز${flow.estimated ? ' · برآوردی' : ''}</span>
@@ -228,24 +245,28 @@ function renderStockCard(item, state) {
   let targetsHtml;
   if (hasBuy || hasSale) {
     targetsHtml = `<div class="target-grid">
-      ${hasSale
-        ? `<div class="target-box">
+      ${
+        hasSale
+          ? `<div class="target-box">
             <div class="target-top"><span class="target-label">قیمت هدف فروش</span><span class="target-value">${formatPrice(watchlistRow.sale_price)} <small>ریال</small></span></div>
             <div class="target-bottom">${saleDistanceMarkup(watchlistRow.sale_price, stock.basisPrice)}</div>
           </div>`
-        : `<div class="target-box target-missing">
+          : `<div class="target-box target-missing">
             <div class="target-top"><span class="target-label">قیمت هدف فروش</span><span class="target-empty">ثبت نشده</span></div>
             <div class="target-bottom">${changeNDaysMarkup(stock)}</div>
-          </div>`}
-      ${hasBuy
-        ? `<div class="target-box">
+          </div>`
+      }
+      ${
+        hasBuy
+          ? `<div class="target-box">
             <div class="target-top"><span class="target-label">قیمت هدف خرید</span><span class="target-value">${formatPrice(watchlistRow.buy_price)} <small>ریال</small></span></div>
             <div class="target-bottom">${buyDistanceMarkup(watchlistRow.buy_price, stock.basisPrice)}</div>
           </div>`
-        : `<div class="target-box target-missing">
+          : `<div class="target-box target-missing">
             <div class="target-top"><span class="target-label">قیمت هدف خرید</span><span class="target-empty">ثبت نشده</span></div>
             <div class="target-bottom">${changeNDaysMarkup(stock)}</div>
-          </div>`}
+          </div>`
+      }
     </div>`;
   } else {
     targetsHtml = `<div class="target-box target-missing target-full">
@@ -299,7 +320,9 @@ export function renderDailyView(state) {
   const nameByKey = new Map();
   for (const item of report?.items || []) {
     const stock = item.stock;
-    const key = String(stock?.insCode ?? item.watchlistRow?.ins_code ?? stock?.symbol ?? item.watchlistRow?.symbol ?? '');
+    const key = String(
+      stock?.insCode ?? item.watchlistRow?.ins_code ?? stock?.symbol ?? item.watchlistRow?.symbol ?? '',
+    );
     if (key && stock?.name) nameByKey.set(key, stock.name);
   }
   const alertGroups = [];
@@ -325,7 +348,8 @@ export function renderDailyView(state) {
   }
   const groupOverrides = state.ui?.alertGroupOverrides;
   const isGroupOpen = (group) => {
-    if (groupOverrides instanceof Map && groupOverrides.has(group.key)) return Boolean(groupOverrides.get(group.key));
+    if (groupOverrides instanceof Map && groupOverrides.has(group.key))
+      return Boolean(groupOverrides.get(group.key));
     return alertGroups.length === 1;
   };
 
@@ -373,22 +397,27 @@ export function renderDailyView(state) {
       <div id="job-status">${renderJobStatus(state)}</div>
       ${report ? renderSummary(report) : ''}
 
-      ${importantAlerts.length > 0
-        ? `<section class="section-block important-alerts-block">
+      ${
+        importantAlerts.length > 0
+          ? `<section class="section-block important-alerts-block">
             <div class="section-head"><h2>هشدارهای مهم · نزدیک شدن به قیمت هدف</h2><span class="count-pill count-pill-danger">${formatNumber(importantAlerts.length)}</span></div>
             <div class="alert-list">${importantAlerts.map(renderAlertCard).join('')}</div>
           </section>`
-        : ''}
+          : ''
+      }
 
-      ${otherAlertCards.length > 0
-        ? `<section class="section-block">
+      ${
+        otherAlertCards.length > 0
+          ? `<section class="section-block">
             <div class="section-head">
               <h2>هشدارها و اخطارها</h2>
               <div class="section-head-actions">
-                ${alertGroups.length > 1
-                  ? `<button type="button" class="link-btn alert-groups-toggle" data-action="alert-groups-all" data-mode="open">باز کردن همه</button>
+                ${
+                  alertGroups.length > 1
+                    ? `<button type="button" class="link-btn alert-groups-toggle" data-action="alert-groups-all" data-mode="open">باز کردن همه</button>
                      <button type="button" class="link-btn alert-groups-toggle" data-action="alert-groups-all" data-mode="close">بستن همه</button>`
-                  : ''}
+                    : ''
+                }
                 <span class="count-pill">${formatNumber(otherAlertCards.length)}</span>
               </div>
             </div>
@@ -414,16 +443,19 @@ export function renderDailyView(state) {
                 .join('')}
             </div>
           </section>`
-        : report && report.counts.warnings + report.counts.alerts === 0
-          ? `<div class="calm-banner">${icon('checkCircle', 18)} <span>در حال حاضر هیچ هشدار یا اخطاری برای سهم‌های واچ‌لیست فعال نیست.</span></div>`
-          : ''}
+          : report && report.counts.warnings + report.counts.alerts === 0
+            ? `<div class="calm-banner">${icon('checkCircle', 18)} <span>در حال حاضر هیچ هشدار یا اخطاری برای سهم‌های واچ‌لیست فعال نیست.</span></div>`
+            : ''
+      }
 
-      ${infoAlerts.length > 0
-        ? `<details class="info-alerts">
+      ${
+        infoAlerts.length > 0
+          ? `<details class="info-alerts">
             <summary>اطلاع‌رسانی‌ها <span class="count-pill">${formatNumber(infoAlerts.length)}</span></summary>
             <ul>${infoAlerts.map((alert) => `<li><span class="badge badge-info">${esc(alert.badge || alert.title)}</span><span>${esc(alert.message)}</span></li>`).join('')}</ul>
           </details>`
-        : ''}
+          : ''
+      }
 
       <section class="section-block">
         <div class="section-head">
@@ -435,12 +467,14 @@ export function renderDailyView(state) {
         </div>
       </section>
 
-      ${uniqueNotes.length > 0
-        ? `<section class="data-notes">
+      ${
+        uniqueNotes.length > 0
+          ? `<section class="data-notes">
             <h3>${icon('alert', 17)} اخطارهای داده</h3>
             <ul>${uniqueNotes.map((note) => `<li>${esc(note)}</li>`).join('')}</ul>
           </section>`
-        : ''}
+          : ''
+      }
 
       <div class="queue-history-help" role="note">
         ${icon('info', 16)}

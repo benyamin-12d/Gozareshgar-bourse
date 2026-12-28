@@ -84,7 +84,16 @@ describe('نرمال‌سازی داده‌های TSETMC', () => {
         { lva: 'صندوق', lvc: 'صندوق سهامی', insCode: '1', yVal: 301, flow: 3, pe: '5', csv: '1' },
         { lva: 'اختیار', lvc: 'اختیار خرید', insCode: '2', yVal: 320, flow: 3, pe: null, csv: '1' },
         { lva: 'تابلو', lvc: 'تابلو', insCode: '3', yVal: 300, flow: 1, cGrValCot: 'F3', csv: '1' },
-        { lva: 'زیان‌ده', lvc: 'سهم زیان‌ده', insCode: '4', yVal: 300, flow: 1, cGrValCot: 'N1', pe: '-5', csv: '01 ' },
+        {
+          lva: 'زیان‌ده',
+          lvc: 'سهم زیان‌ده',
+          insCode: '4',
+          yVal: 300,
+          flow: 1,
+          cGrValCot: 'N1',
+          pe: '-5',
+          csv: '01 ',
+        },
       ],
     };
     const { stocks, totalInstruments } = normalizeMarketWatch(payload);
@@ -127,7 +136,14 @@ describe('نرمال‌سازی داده‌های TSETMC', () => {
 
   it('شاخص و درصد تغییر و تاریخ‌ها را نرمال می‌کند', () => {
     const overview = normalizeIndexOverview(
-      { marketOverview: { indexLastValue: 1100, indexChange: 100, marketActivityDEven: 20261222, marketStateTitle: 'بسته' } },
+      {
+        marketOverview: {
+          indexLastValue: 1100,
+          indexChange: 100,
+          marketActivityDEven: 20261222,
+          marketStateTitle: 'بسته',
+        },
+      },
       '2026-12-23T20:00:00.000Z',
     );
     expect(overview.value).toBe(1100);
@@ -203,7 +219,6 @@ describe('غنی‌سازی سهم', () => {
     priceLast: 1000,
     priceClose: 990,
     priceYesterday: 980,
-    priceLast: 1000,
     sectorCode: '27',
     sectorName: '',
     pe: 10,
@@ -212,7 +227,6 @@ describe('غنی‌سازی سهم', () => {
     minAllowed: 900,
     volume: 1300,
     value: 1_300_000,
-    bestLimits: [],
   };
   const settings = defaultSettings();
 

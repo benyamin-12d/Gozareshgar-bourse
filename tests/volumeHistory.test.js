@@ -1,9 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { rankVolumeHistoryDates } from '../src/domain/volumeHistory.js';
 
-const tradingDates = [
-  20261227, 20261226, 20261222, 20261221, 20261220, 20261219, 20261218, 20261217,
-];
+const tradingDates = [20261227, 20261226, 20261222, 20261221, 20261220, 20261219, 20261218, 20261217];
 
 describe('برنامهٔ دریافت تاریخچهٔ حجم و قیمت پایانی', () => {
   it('روزهای قبل از جلسهٔ مرجع را نزولی و یکتا مرتب می‌کند', () => {
@@ -13,9 +11,7 @@ describe('برنامهٔ دریافت تاریخچهٔ حجم و قیمت پای
       targetDays: 5,
     });
     expect(plan.refDate).toBe(20261227);
-    expect(plan.orderedDates).toEqual([
-      20261226, 20261222, 20261221, 20261220, 20261219, 20261218, 20261217,
-    ]);
+    expect(plan.orderedDates).toEqual([20261226, 20261222, 20261221, 20261220, 20261219, 20261218, 20261217]);
     expect(plan.windowDates).toEqual([20261226, 20261222, 20261221, 20261220, 20261219]);
   });
 

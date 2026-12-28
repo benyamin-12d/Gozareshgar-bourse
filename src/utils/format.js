@@ -22,7 +22,9 @@ export function normalizePersianText(value) {
 }
 
 export function normalizeSearchText(value) {
-  return normalizePersianText(value).replace(/[\u200C\s_-]+/g, '').toLowerCase();
+  return normalizePersianText(value)
+    .replace(/[\u200C\s_-]+/g, '')
+    .toLowerCase();
 }
 
 export function parseNumberInput(value) {
@@ -200,7 +202,9 @@ export function formatDurationFa(seconds) {
   if (seconds < 60) return `${formatNumber(Math.round(seconds))} ثانیه`;
   const minutes = Math.floor(seconds / 60);
   const rest = Math.round(seconds % 60);
-  return rest ? `${formatNumber(minutes)} دقیقه و ${formatNumber(rest)} ثانیه` : `${formatNumber(minutes)} دقیقه`;
+  return rest
+    ? `${formatNumber(minutes)} دقیقه و ${formatNumber(rest)} ثانیه`
+    : `${formatNumber(minutes)} دقیقه`;
 }
 
 export function compactToDate(compactDate) {

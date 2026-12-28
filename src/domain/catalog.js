@@ -1,8 +1,5 @@
 import { normalizePersianText } from '../utils/format.js';
-import {
-  isOrdinaryStock,
-  normalizeSymbol,
-} from './normalize.js';
+import { isOrdinaryStock, normalizeSymbol } from './normalize.js';
 
 /**
  * نسخهٔ اسکیمای رکورد کاتالوگ؛ با افزایش آن رکوردهای قدیمی ذخیره‌شده در SQLite
@@ -43,7 +40,9 @@ export function latestInstrumentStates(payload) {
 
 export function isHaltedState(entry) {
   if (!entry) return false;
-  const state = String(entry.cEtaval ?? '').trim().toUpperCase();
+  const state = String(entry.cEtaval ?? '')
+    .trim()
+    .toUpperCase();
   const title = normalizePersianText(entry.cEtavalTitle ?? '');
   return state === 'IS' || /متوقف/.test(title);
 }

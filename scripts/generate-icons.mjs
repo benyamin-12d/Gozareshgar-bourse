@@ -54,6 +54,9 @@ const targets = [
 ];
 
 for (const target of targets) {
-  await sharp(Buffer.from(target.svg)).resize(target.size, target.size).png().toFile(join(outDir, target.name));
+  await sharp(Buffer.from(target.svg))
+    .resize(target.size, target.size)
+    .png()
+    .toFile(join(outDir, target.name));
   console.log(`generated icons/${target.name}`);
 }

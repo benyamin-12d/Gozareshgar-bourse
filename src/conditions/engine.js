@@ -65,7 +65,11 @@ export function evaluateWatchlistReport({ items, settings, toggles }) {
     }
 
     for (const alert of alerts) {
-      allAlerts.push({ ...alert, symbol: stock?.symbol ?? watchlistRow.symbol, insCode: stock?.insCode ?? watchlistRow.ins_code ?? null });
+      allAlerts.push({
+        ...alert,
+        symbol: stock?.symbol ?? watchlistRow.symbol,
+        insCode: stock?.insCode ?? watchlistRow.ins_code ?? null,
+      });
       if (alert.severity === 'warning') counts.warnings += 1;
       else if (alert.severity === 'alert') counts.alerts += 1;
       else counts.infos += 1;
@@ -91,19 +95,6 @@ export function evaluateWatchlistReport({ items, settings, toggles }) {
   });
 
   return { items: reportItems, alerts: allAlerts, dataIssues, counts };
-}
-
-function compareMetric(a, b, metric) {
-  if (metric === 'symbol') return comparePersian(a?.symbol, b?.symbol);
-  const left = a?.[metric];
-  const right = b?.[metric];
-  const leftValid = typeof left === 'number' && Number.isFinite(left);
-  const rightValid = typeof right === 'number' && Number.isFinite(right);
-  if (!leftValid && !rightValid) return comparePersian(a?.symbol, b?.symbol);
-  if (!leftValid) return 1;
-  if (!rightValid) return -1;
-  if (left === right) return comparePersian(a?.symbol, b?.symbol);
-  return left - right;
 }
 
 export function sortRadarStocks(stocks, sort, options = {}) {

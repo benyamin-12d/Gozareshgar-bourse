@@ -58,9 +58,7 @@ describe('تاریخچهٔ صف: پنجره، دفتر سفارش و اپیزو�
       { bidQty: 100, bidPrice: 1090, askQty: 0, askPrice: 0 },
     ];
     expect(detectHistoricalQueue(buyLevels, 1100, 900)).toEqual({ side: 'buy', volume: 500 });
-    const buyWithSellAtCeiling = [
-      { bidQty: 500, bidPrice: 1100, askQty: 20, askPrice: 1100 },
-    ];
+    const buyWithSellAtCeiling = [{ bidQty: 500, bidPrice: 1100, askQty: 20, askPrice: 1100 }];
     expect(detectHistoricalQueue(buyWithSellAtCeiling, 1100, 900)).toEqual({ side: 'none', volume: 0 });
     const sellLevels = [
       { bidQty: 0, bidPrice: 0, askQty: 200, askPrice: 900 },
@@ -183,7 +181,13 @@ function makeQueueStock({
 describe('کارت گزارش روزانه: وضعیت صف و کنترل backfill', () => {
   const renderCard = (stock, stateOverrides = {}) => {
     const settings = defaultSettings();
-    const watchRow = { id: 1, symbol: stock.symbol, ins_code: stock.insCode, buy_price: null, sale_price: null };
+    const watchRow = {
+      id: 1,
+      symbol: stock.symbol,
+      ins_code: stock.insCode,
+      buy_price: null,
+      sale_price: null,
+    };
     const report = evaluateWatchlistReport({
       items: [{ watchlistRow: watchRow, stock }],
       settings,
@@ -256,7 +260,15 @@ describe('کارت گزارش روزانه: وضعیت صف و کنترل backfi
     expect(partial).toContain('queue-backfill-btn');
     const running = renderQueueHistoryControl(stock, {
       ...state,
-      queueBackfill: { running: true, jobId: 'j1', insCode: stock.insCode, symbol: 'آبادا', total: 18, done: 7, failed: 1 },
+      queueBackfill: {
+        running: true,
+        jobId: 'j1',
+        insCode: stock.insCode,
+        symbol: 'آبادا',
+        total: 18,
+        done: 7,
+        failed: 1,
+      },
     });
     expect(running).toContain('در حال ساخت تاریخچهٔ صف: ۷ از ۱۸ روز');
     expect(running).toContain('cancel-queue-backfill');

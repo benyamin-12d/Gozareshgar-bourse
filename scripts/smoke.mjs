@@ -2,9 +2,11 @@ import { chromium } from 'playwright-core';
 
 const url = process.env.APP_URL || 'http://localhost:4173/';
 const executablePath =
-  process.env.CHROME_PATH ||
-  'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
-const viewport = { width: Number(process.env.VIEW_WIDTH || 390), height: Number(process.env.VIEW_HEIGHT || 844) };
+  process.env.CHROME_PATH || 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
+const viewport = {
+  width: Number(process.env.VIEW_WIDTH || 390),
+  height: Number(process.env.VIEW_HEIGHT || 844),
+};
 
 const browser = await chromium.launch({ executablePath, headless: true });
 const context = await browser.newContext({ viewport, locale: 'fa-IR', timezoneId: 'Asia/Tehran' });
@@ -16,11 +18,14 @@ page.on('console', (message) => {
 page.on('pageerror', (error) => logs.push(`[pageerror] ${error.message}`));
 page.on('requestfailed', (request) => {
   const failure = request.failure();
-  if (failure?.errorText !== 'net::ERR_ABORTED') logs.push(`[requestfailed] ${request.url()} :: ${failure?.errorText}`);
+  if (failure?.errorText !== 'net::ERR_ABORTED')
+    logs.push(`[requestfailed] ${request.url()} :: ${failure?.errorText}`);
 });
 
 await page.goto(url, { waitUntil: 'domcontentloaded' });
-await page.waitForFunction(() => window.__bourseApp?.ready === true, null, { timeout: 30000 }).catch(() => {});
+await page
+  .waitForFunction(() => window.__bourseApp?.ready === true, null, { timeout: 30000 })
+  .catch(() => {});
 await page.waitForTimeout(Number(process.env.WAIT_MS || 9000));
 
 const summary = await page.evaluate(() => {

@@ -1,18 +1,11 @@
 /**
  * تنها ماژول دسترسی به شبکه.
  * همهٔ URLهای TSETMC اینجا متمرکز هستند؛ برای تغییر میزبان یا واسط سازگار با CORS
- * فقط مقدار API_CONFIG.BASE_URL را عوض کنید و دوباره build بگیرید.
+ * مقدار VITE_API_BASE_URL را تنظیم کنید یا API_CONFIG.BASE_URL را در src/config.js عوض کنید.
  */
-export const API_CONFIG = Object.freeze({
-  BASE_URL: 'https://cdn.tsetmc.com/api',
-  TIMEOUT_MS: 25000,
-  FAST_TIMEOUT_MS: 15000,
-  DIAGNOSTIC_TIMEOUT_MS: 12000,
-  MAX_CONCURRENT: 3,
-  MAX_RETRIES: 2,
-  RATE_LIMIT_COOLDOWN_MS: 15000,
-  RETRY_BASE_DELAY_MS: 700,
-});
+import { API_CONFIG } from './config.js';
+
+export { API_CONFIG };
 
 export class ApiError extends Error {
   constructor(message, { code = 'unknown', status = null, url = null, cause = null } = {}) {
@@ -159,7 +152,10 @@ function waitForCooldown() {
  * @param {string} path
  * @param {{timeoutMs?: number, retries?: number}} options
  */
-export async function apiGet(path, { timeoutMs = API_CONFIG.TIMEOUT_MS, retries = API_CONFIG.MAX_RETRIES } = {}) {
+export async function apiGet(
+  path,
+  { timeoutMs = API_CONFIG.TIMEOUT_MS, retries = API_CONFIG.MAX_RETRIES } = {},
+) {
   const url = /^https?:\/\//i.test(path) ? path : buildApiUrl(path);
   return enqueue(async () => {
     let attempt = 0;
@@ -202,11 +198,6 @@ export async function apiGet(path, { timeoutMs = API_CONFIG.TIMEOUT_MS, retries 
   });
 }
 
-function unwrap(payload, key) {
-  const value = payload?.[key];
-  return Array.isArray(value) ? value : [];
-}
-
 export const api = {
   getTime: () => apiGet(ENDPOINTS.time(), { timeoutMs: API_CONFIG.FAST_TIMEOUT_MS, retries: 0 }),
 
@@ -214,16 +205,14 @@ export const api = {
 
   getInstrumentInfo: (insCode, options = {}) => apiGet(ENDPOINTS.instrumentInfo(insCode), options),
 
-  getDailyMarketHistory: (date) =>
-    apiGet(ENDPOINTS.dailyMarketHistory(date), { timeoutMs: 35000 }),
+  getDailyMarketHistory: (date) => apiGet(ENDPOINTS.dailyMarketHistory(date), { timeoutMs: 35000 }),
 
   getPriceHistory: (insCode) => apiGet(ENDPOINTS.priceHistory(insCode)),
 
   getPriceHistoryTop: (insCode, top = 30) =>
     apiGet(ENDPOINTS.priceHistoryTop(insCode, top), { timeoutMs: 15000, retries: 1 }),
 
-  getInstrumentStateTop: (top = 10000) =>
-    apiGet(ENDPOINTS.instrumentStateTop(top), { timeoutMs: 35000 }),
+  getInstrumentStateTop: (top = 10000) => apiGet(ENDPOINTS.instrumentStateTop(top), { timeoutMs: 35000 }),
 
   getClosingPriceInfo: (insCode) => apiGet(ENDPOINTS.closingPriceInfo(insCode)),
 

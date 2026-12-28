@@ -1,5 +1,5 @@
 import { RULES, SETTING_PARAMS, SETTING_PARAM_MAP } from '../conditions/registry.js';
-import { API_CONFIG } from '../api.js';
+import { API_CONFIG } from '../config.js';
 import { formatNumber } from '../utils/format.js';
 import { esc, icon, severityLabel } from '../utils/html.js';
 
@@ -7,7 +7,10 @@ function settingControl(param, value) {
   if (param.type === 'select') {
     return `<select id="setting-${esc(param.key)}" class="select-input" data-setting="${esc(param.key)}" aria-label="${esc(param.label_fa)}">
       ${param.options
-        .map((option) => `<option value="${esc(option.value)}" ${option.value === value ? 'selected' : ''}>${esc(option.label_fa)}</option>`)
+        .map(
+          (option) =>
+            `<option value="${esc(option.value)}" ${option.value === value ? 'selected' : ''}>${esc(option.label_fa)}</option>`,
+        )
         .join('')}
     </select>`;
   }
@@ -27,13 +30,15 @@ function renderSettingsSection(state) {
       </div>
     </div>
     <div class="settings-list">
-      ${SETTING_PARAMS.map((param) => `<div class="setting-row">
+      ${SETTING_PARAMS.map(
+        (param) => `<div class="setting-row">
         <div class="setting-info">
           <label for="setting-${esc(param.key)}">${esc(param.label_fa)}</label>
           <p>${esc(param.description_fa)}</p>
         </div>
         <div class="setting-control">${settingControl(param, state.settings[param.key])}</div>
-      </div>`).join('')}
+      </div>`,
+      ).join('')}
     </div>
     <div class="save-hint">${icon('checkCircle', 15)} <span>تغییرات معتبر بلافاصله ذخیره می‌شوند؛ مقدار نامعتبر پذیرفته نمی‌شود.</span></div>
   </section>`;

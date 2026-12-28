@@ -120,17 +120,31 @@ export function renderJobStatus(state) {
   if (state.watchlistJob?.running) {
     const { done = 0, total = 0, message } = state.watchlistJob;
     const pct = total > 0 ? (done / total) * 100 : null;
-    parts.push(progressBanner(message || 'در حال تکمیل اطلاعات واچ‌لیست…', total > 0 ? `${formatNumber(done)} از ${formatNumber(total)}` : '', pct));
+    parts.push(
+      progressBanner(
+        message || 'در حال تکمیل اطلاعات واچ‌لیست…',
+        total > 0 ? `${formatNumber(done)} از ${formatNumber(total)}` : '',
+        pct,
+      ),
+    );
   }
   if (state.volumeBuild?.running) {
     const { done = 0, total = 0 } = state.volumeBuild;
     const pct = total > 0 ? (done / total) * 100 : 0;
-    parts.push(progressBanner(`در حال ساخت میانگین حجم ${formatNumber(state.settings.volume_avg_days)} روزه…`, `${formatNumber(done)} از ${formatNumber(total)} روز`, pct));
+    parts.push(
+      progressBanner(
+        `در حال ساخت میانگین حجم ${formatNumber(state.settings.volume_avg_days)} روزه…`,
+        `${formatNumber(done)} از ${formatNumber(total)} روز`,
+        pct,
+      ),
+    );
   }
   if (state.sectorRefresh?.running) {
     const { done = 0, total = 0 } = state.sectorRefresh;
     const pct = total > 0 ? (done / total) * 100 : 0;
-    parts.push(progressBanner('در حال دریافت P/E صنایع…', `${formatNumber(done)} از ${formatNumber(total)} صنعت`, pct));
+    parts.push(
+      progressBanner('در حال دریافت P/E صنایع…', `${formatNumber(done)} از ${formatNumber(total)} صنعت`, pct),
+    );
   }
   return parts.join('');
 }
@@ -138,10 +152,14 @@ export function renderJobStatus(state) {
 export function renderNotices(state, { marketError = true } = {}) {
   const parts = [];
   if (state.offline) {
-    parts.push(`<div class="notice notice-offline" role="status">${icon('cloudOff', 18)}<span>آفلاین — دادهٔ آخرین به‌روزرسانی نمایش داده می‌شود. مدیریت سهام و شرایط گزارش بدون اینترنت کار می‌کنند.</span></div>`);
+    parts.push(
+      `<div class="notice notice-offline" role="status">${icon('cloudOff', 18)}<span>آفلاین — دادهٔ آخرین به‌روزرسانی نمایش داده می‌شود. مدیریت سهام و شرایط گزارش بدون اینترنت کار می‌کنند.</span></div>`,
+    );
   }
   if (marketError && state.marketError) {
-    parts.push(`<div class="notice notice-error" role="alert">${icon('alert', 18)}<div class="notice-body"><strong>دریافت دادهٔ بازار ناموفق بود</strong><span>${esc(state.marketError)}</span><button type="button" class="link-btn" data-action="refresh-market">تلاش دوباره</button></div></div>`);
+    parts.push(
+      `<div class="notice notice-error" role="alert">${icon('alert', 18)}<div class="notice-body"><strong>دریافت دادهٔ بازار ناموفق بود</strong><span>${esc(state.marketError)}</span><button type="button" class="link-btn" data-action="refresh-market">تلاش دوباره</button></div></div>`,
+    );
   }
   const session = state.sessionInfo;
   if (session && state.stocks.length > 0 && !session.isLive) {
@@ -154,26 +172,40 @@ export function renderNotices(state, { marketError = true } = {}) {
         ci.baseDate && Number(ci.baseDate) !== Number(ci.date)
           ? ` سایر نمادها از رکورد جلسهٔ ${esc(formatTradeDate(ci.baseDate))} هستند.`
           : '';
-      parts.push(`<div class="notice notice-warning" role="status">${icon('info', 18)}<span>فایل رسمی پایان جلسهٔ ${esc(ciDate)} هنوز منتشر نشده یا کامل نیست؛ قیمت، حجم، ارزش و تعداد معاملات ${formatNumber(ci.count)} نماد واچ‌لیست از اطلاعات پایانی تک‌نمادها${fetched ? ` (${esc(fetched)})` : ''} به‌روزرسانی شد.${baseNote} صف از آخرین ثبت زندهٔ همان جلسه می‌آید.</span></div>`);
+      parts.push(
+        `<div class="notice notice-warning" role="status">${icon('info', 18)}<span>فایل رسمی پایان جلسهٔ ${esc(ciDate)} هنوز منتشر نشده یا کامل نیست؛ قیمت، حجم، ارزش و تعداد معاملات ${formatNumber(ci.count)} نماد واچ‌لیست از اطلاعات پایانی تک‌نمادها${fetched ? ` (${esc(fetched)})` : ''} به‌روزرسانی شد.${baseNote} صف از آخرین ثبت زندهٔ همان جلسه می‌آید.</span></div>`,
+      );
     } else if (session.isPartial) {
       const captured = session.capturedAt ? formatDateTimeFa(session.capturedAt) : '';
-      parts.push(`<div class="notice notice-warning" role="status">${icon('info', 18)}<span>دادهٔ رسمی پایان جلسه${dateText ? ` برای جلسهٔ ${esc(dateText)}` : ''} در دسترس نیست؛ آخرین ثبت زنده${captured ? ` (${esc(captured)})` : ''} نمایش داده می‌شود.</span></div>`);
+      parts.push(
+        `<div class="notice notice-warning" role="status">${icon('info', 18)}<span>دادهٔ رسمی پایان جلسه${dateText ? ` برای جلسهٔ ${esc(dateText)}` : ''} در دسترس نیست؛ آخرین ثبت زنده${captured ? ` (${esc(captured)})` : ''} نمایش داده می‌شود.</span></div>`,
+      );
     } else if (session.isStale) {
-      parts.push(`<div class="notice notice-warning" role="status">${icon('info', 18)}<span>دادهٔ نمایش‌داده‌شده مربوط به جلسهٔ ${esc(dateText || 'قبلی')} است؛ دادهٔ جلسهٔ جدیدتر هنوز در دسترس نیست.</span></div>`);
+      parts.push(
+        `<div class="notice notice-warning" role="status">${icon('info', 18)}<span>دادهٔ نمایش‌داده‌شده مربوط به جلسهٔ ${esc(dateText || 'قبلی')} است؛ دادهٔ جلسهٔ جدیدتر هنوز در دسترس نیست.</span></div>`,
+      );
     }
     if (!session.hasQueue && state.view === 'daily') {
-      parts.push(`<div class="notice notice-info" role="status">${icon('info', 18)}<span>وضعیت صف برای این جلسه ثبت نشده است؛ صف نامشخص نمایش داده می‌شود و قواعد صف فعال نمی‌شوند.</span></div>`);
+      parts.push(
+        `<div class="notice notice-info" role="status">${icon('info', 18)}<span>وضعیت صف برای این جلسه ثبت نشده است؛ صف نامشخص نمایش داده می‌شود و قواعد صف فعال نمی‌شوند.</span></div>`,
+      );
     }
   }
   const derived = state.derivedErrors ?? {};
   if (derived.watchlist) {
-    parts.push(`<div class="notice notice-warning" role="status">${icon('info', 18)}<span>${esc(derived.watchlist)}</span></div>`);
+    parts.push(
+      `<div class="notice notice-warning" role="status">${icon('info', 18)}<span>${esc(derived.watchlist)}</span></div>`,
+    );
   }
   if (derived.sectors) {
-    parts.push(`<div class="notice notice-warning" role="status">${icon('info', 18)}<span>${esc(derived.sectors)}</span></div>`);
+    parts.push(
+      `<div class="notice notice-warning" role="status">${icon('info', 18)}<span>${esc(derived.sectors)}</span></div>`,
+    );
   }
   if (derived.volumes) {
-    parts.push(`<div class="notice notice-warning" role="status">${icon('info', 18)}<span>${esc(derived.volumes)}</span></div>`);
+    parts.push(
+      `<div class="notice notice-warning" role="status">${icon('info', 18)}<span>${esc(derived.volumes)}</span></div>`,
+    );
   }
   return parts.join('');
 }

@@ -112,7 +112,13 @@ export function renderRadarSearchSuggestions(state) {
     const nameText = normalizeSearchText(stock.name);
     if (!symbolText.includes(queryText) && !nameText.includes(queryText)) continue;
     const score =
-      symbolText === queryText ? 0 : symbolText.startsWith(queryText) ? 1 : symbolText.includes(queryText) ? 2 : 3;
+      symbolText === queryText
+        ? 0
+        : symbolText.startsWith(queryText)
+          ? 1
+          : symbolText.includes(queryText)
+            ? 2
+            : 3;
     matches.push({ stock, score });
   }
   matches.sort((a, b) => a.score - b.score || a.stock.symbol.localeCompare(b.stock.symbol, 'fa'));
@@ -120,7 +126,9 @@ export function renderRadarSearchSuggestions(state) {
   if (!top.length) return '<div class="suggestion-empty">نمادی با این عبارت پیدا نشد.</div>';
   return top
     .map(
-      ({ stock }) => `<button type="button" class="suggestion-item" role="option" data-action="pick-radar-search" data-ins-code="${esc(stock.insCode)}">
+      ({
+        stock,
+      }) => `<button type="button" class="suggestion-item" role="option" data-action="pick-radar-search" data-ins-code="${esc(stock.insCode)}">
         <strong>${esc(stock.symbol)}</strong><span>${esc(stock.name)}</span>
       </button>`,
     )
@@ -172,7 +180,8 @@ export function renderRadarView(state) {
   const remaining = Math.max(0, filtered.length - visible.length);
   const watchlistSymbols = new Set(state.watchlist.map((row) => normalizeSymbol(row.symbol)));
   const changeInfo = radarChangeInfo(state);
-  const tradeDate = state.sessionInfo?.tradeDate || state.marketIndex?.tradeDate || state.tradingDates?.[0] || null;
+  const tradeDate =
+    state.sessionInfo?.tradeDate || state.marketIndex?.tradeDate || state.tradingDates?.[0] || null;
 
   const heading = `<div class="page-heading">
     <div>
@@ -210,15 +219,18 @@ export function renderRadarView(state) {
       ${filtersActive ? `<span class="summary-pill summary-pill-accent">${formatNumber(filtered.length)} نتیجه</span>` : ''}
       <span class="last-updated">${icon('clock', 15)} <span>آخرین به‌روزرسانی: ${esc(updatedAtLabel(state))}</span></span>
     </div>
-    ${hasAppliedState
-      ? `<div class="active-filters">
+    ${
+      hasAppliedState
+        ? `<div class="active-filters">
           <div class="filter-chips">${chips.map((chip) => `<span class="filter-chip">${esc(chip)}</span>`).join('')}</div>
           <button type="button" class="link-btn danger" data-action="reset-radar-filters">${icon('close', 15)} پاک کردن فیلترها</button>
         </div>`
-      : `<div class="radar-hint">${icon('info', 15)} <span>فیلتر و مرتب‌سازی فقط پس از زدن دکمهٔ «اعمال» در پنل فیلتر انجام می‌شود.${tradeDate ? ` دادهٔ جلسهٔ ${esc(formatTradeDate(tradeDate))}.` : ''}</span></div>`}
+        : `<div class="radar-hint">${icon('info', 15)} <span>فیلتر و مرتب‌سازی فقط پس از زدن دکمهٔ «اعمال» در پنل فیلتر انجام می‌شود.${tradeDate ? ` دادهٔ جلسهٔ ${esc(formatTradeDate(tradeDate))}.` : ''}</span></div>`
+    }
 
-    ${filtered.length === 0
-      ? `<section class="empty-state compact">
+    ${
+      filtered.length === 0
+        ? `<section class="empty-state compact">
           <span class="empty-icon">${icon('filter', 30)}</span>
           <h2>سهمی با این فیلترها پیدا نشد</h2>
           <p>آستانه‌ها را تغییر دهید یا فیلترها را پاک کنید تا همهٔ سهام نمایش داده شوند.</p>
@@ -227,12 +239,13 @@ export function renderRadarView(state) {
             <button type="button" class="btn btn-ghost" data-action="open-radar-filter">${icon('filter', 17)} ویرایش فیلترها</button>
           </div>
         </section>`
-      : `<div class="radar-list">
+        : `<div class="radar-list">
           ${visible.map((stock) => renderRadarCard(stock, state, watchlistSymbols, changeInfo)).join('')}
         </div>
         <div class="load-more-wrap">
           <span class="muted">نمایش ${formatNumber(visible.length)} از ${formatNumber(filtered.length)} سهم</span>
           ${remaining > 0 ? `<button type="button" class="btn btn-outline" data-action="load-more-radar">نمایش ${formatNumber(Math.min(50, remaining))} سهم دیگر</button>` : ''}
-        </div>`}
+        </div>`
+    }
   </div>`;
 }

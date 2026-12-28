@@ -27,7 +27,9 @@ export function isOrdinaryStock(row) {
   if (!row || typeof row !== 'object') return false;
   const yVal = Number(row.yVal);
   const flow = Number(row.flow);
-  const board = String(row.cGrValCot ?? row.cgrValCot ?? '').trim().toUpperCase();
+  const board = String(row.cGrValCot ?? row.cgrValCot ?? '')
+    .trim()
+    .toUpperCase();
   return ORDINARY_YVALS.has(yVal) && ORDINARY_FLOWS.has(flow) && !EXCLUDED_TAL_BOARDS.has(board);
 }
 
@@ -122,7 +124,9 @@ export function normalizeStockRow(row) {
     dayMax,
   });
   const priceFirstRaw = positiveNumber(row.pf) ?? 0;
-  const priceFirst = isPriceInDayRange(priceFirstRaw, dayMin, dayMax) ? priceFirstRaw : priceClose || priceLast;
+  const priceFirst = isPriceInDayRange(priceFirstRaw, dayMin, dayMax)
+    ? priceFirstRaw
+    : priceClose || priceLast;
   const totals = sanitizeTradeTotals({
     volume: row.qtj,
     value: row.qtc,
@@ -368,9 +372,7 @@ export function normalizeClosingInfoStock(
   });
   if (previousStock && Number(previousDate) === targetDate) {
     const hadLiveData =
-      Number(previousStock.volume) > 0 ||
-      Number(previousStock.value) > 0 ||
-      Number(previousStock.trades) > 0;
+      Number(previousStock.volume) > 0 || Number(previousStock.value) > 0 || Number(previousStock.trades) > 0;
     const allZeroNow = !(totals.volume > 0) && !(totals.value > 0) && !(totals.trades > 0);
     if (hadLiveData && allZeroNow) return null;
   }
@@ -414,9 +416,7 @@ export function normalizeDailySessionRows(payload) {
     const volumeRaw = toNumber(row.qTotTran5J);
     const valueRaw = toNumber(row.qTotCap);
     const vwap =
-      volumeRaw !== null && volumeRaw > 0 && valueRaw !== null && valueRaw > 0
-        ? valueRaw / volumeRaw
-        : null;
+      volumeRaw !== null && volumeRaw > 0 && valueRaw !== null && valueRaw > 0 ? valueRaw / volumeRaw : null;
     let priceLast;
     if (isPriceInDayRange(lastRaw, priceMin, priceMax)) {
       priceLast = lastRaw;

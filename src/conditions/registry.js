@@ -51,7 +51,8 @@ export const SETTING_PARAMS = [
   {
     key: 'queue_history_days',
     label_fa: 'پنجرهٔ روزهای تاریخچهٔ صف',
-    description_fa: 'تعداد روزهای معاملاتی اخیر قبل از جلسهٔ جاری؛ داخل همین پنجره روزهای صف‌دار همان جهت شمرده و میانگین حجم صف آن‌ها گرفته می‌شود.',
+    description_fa:
+      'تعداد روزهای معاملاتی اخیر قبل از جلسهٔ جاری؛ داخل همین پنجره روزهای صف‌دار همان جهت شمرده و میانگین حجم صف آن‌ها گرفته می‌شود.',
     unit: 'روز',
     type: 'number',
     default: 30,
@@ -73,7 +74,8 @@ export const SETTING_PARAMS = [
   {
     key: 'real_flow_dominance_pct',
     label_fa: 'آستانهٔ برتری سرانهٔ حقیقی',
-    description_fa: 'حداقل درصد برتری جمع سرانهٔ یک طرف نسبت به طرف دیگر؛ مثلاً ۵۰ یعنی خریدار حداقل ۵۰٪ بیشتر از فروشنده باشد (یا برعکس).',
+    description_fa:
+      'حداقل درصد برتری جمع سرانهٔ یک طرف نسبت به طرف دیگر؛ مثلاً ۵۰ یعنی خریدار حداقل ۵۰٪ بیشتر از فروشنده باشد (یا برعکس).',
     unit: '٪',
     type: 'number',
     default: DEFAULT_FLOW_DOMINANCE_PCT,
@@ -95,7 +97,8 @@ export const SETTING_PARAMS = [
   {
     key: 'volume_avg_days',
     label_fa: 'تعداد روزهای میانگین حجم',
-    description_fa: 'میانگین حجم معاملات در این تعداد روز معاملاتی گذشته (بدون احتساب جلسهٔ جاری) محاسبه می‌شود.',
+    description_fa:
+      'میانگین حجم معاملات در این تعداد روز معاملاتی گذشته (بدون احتساب جلسهٔ جاری) محاسبه می‌شود.',
     unit: 'روز',
     type: 'number',
     default: 20,
@@ -231,7 +234,8 @@ export const RULES = [
   createRule({
     id: 'near_sale_below',
     title_fa: 'نزدیک شدن به قیمت هدف فروش از پایین',
-    description_fa: 'وقتی قیمت کمتر از قیمت هدف فروش است و فاصلهٔ آن تا قیمت هدف فروش از آستانهٔ تعیین‌شده کمتر یا برابر است.',
+    description_fa:
+      'وقتی قیمت کمتر از قیمت هدف فروش است و فاصلهٔ آن تا قیمت هدف فروش از آستانهٔ تعیین‌شده کمتر یا برابر است.',
     severity: 'warning',
     important: true,
     scopes: ['watchlist'],
@@ -299,7 +303,8 @@ export const RULES = [
   createRule({
     id: 'above_sale_far',
     title_fa: 'عبور از قیمت هدف فروش',
-    description_fa: 'وقتی قیمت بیش از آستانهٔ تعیین‌شده بالاتر از قیمت هدف فروش قرار گرفته است؛ این مورد اطلاع‌رسانی است.',
+    description_fa:
+      'وقتی قیمت بیش از آستانهٔ تعیین‌شده بالاتر از قیمت هدف فروش قرار گرفته است؛ این مورد اطلاع‌رسانی است.',
     severity: 'info',
     scopes: ['watchlist'],
     enabledByDefault: true,
@@ -332,7 +337,8 @@ export const RULES = [
   createRule({
     id: 'near_buy_above',
     title_fa: 'نزدیک شدن به قیمت هدف خرید از بالا',
-    description_fa: 'وقتی قیمت بالاتر از قیمت هدف خرید است و فاصلهٔ آن تا قیمت هدف خرید از آستانهٔ خرید کمتر یا برابر است.',
+    description_fa:
+      'وقتی قیمت بالاتر از قیمت هدف خرید است و فاصلهٔ آن تا قیمت هدف خرید از آستانهٔ خرید کمتر یا برابر است.',
     severity: 'warning',
     important: true,
     scopes: ['watchlist'],
@@ -366,7 +372,8 @@ export const RULES = [
   createRule({
     id: 'near_buy_below',
     title_fa: 'رسیدن به قیمت هدف خرید یا کمی پایین‌تر',
-    description_fa: 'وقتی قیمت به قیمت هدف خرید رسیده یا کمی پایین‌تر از آن است و فاصله از آستانهٔ خرید بیشتر نیست.',
+    description_fa:
+      'وقتی قیمت به قیمت هدف خرید رسیده یا کمی پایین‌تر از آن است و فاصله از آستانهٔ خرید بیشتر نیست.',
     severity: 'warning',
     important: true,
     scopes: ['watchlist'],
@@ -400,7 +407,8 @@ export const RULES = [
   createRule({
     id: 'below_buy_far',
     title_fa: 'پایین‌تر از قیمت هدف خرید با فاصلهٔ زیاد',
-    description_fa: 'وقتی قیمت بیش از آستانهٔ تعیین‌شده پایین‌تر از قیمت هدف خرید قرار گرفته است؛ این مورد اطلاع‌رسانی است.',
+    description_fa:
+      'وقتی قیمت بیش از آستانهٔ تعیین‌شده پایین‌تر از قیمت هدف خرید قرار گرفته است؛ این مورد اطلاع‌رسانی است.',
     severity: 'info',
     scopes: ['watchlist'],
     enabledByDefault: true,
@@ -433,7 +441,8 @@ export const RULES = [
   createRule({
     id: 'queue_volume_surge',
     title_fa: 'جهش حجم صف',
-    description_fa: 'در پنجرهٔ N روز معاملاتی اخیر، روزهای صف‌دار هم‌جهت (خرید یا فروش) شمرده و میانگین سقف حجم صف آن‌ها گرفته می‌شود؛ اگر حجم صف امروز حداقل به اندازهٔ آستانه از این میانگین بیشتر باشد، هشدار داده می‌شود.',
+    description_fa:
+      'در پنجرهٔ N روز معاملاتی اخیر، روزهای صف‌دار هم‌جهت (خرید یا فروش) شمرده و میانگین سقف حجم صف آن‌ها گرفته می‌شود؛ اگر حجم صف امروز حداقل به اندازهٔ آستانه از این میانگین بیشتر باشد، هشدار داده می‌شود.',
     severity: 'alert',
     scopes: ['watchlist'],
     enabledByDefault: true,
@@ -485,7 +494,8 @@ export const RULES = [
   createRule({
     id: 'real_buyer_15d',
     title_fa: 'برتری سرانهٔ خریدار حقیقی',
-    description_fa: 'وقتی جمع سرانهٔ خریداران حقیقی در بازهٔ تعیین‌شده حداقل به اندازهٔ آستانهٔ برتری، بیشتر از جمع سرانهٔ فروشندگان حقیقی باشد.',
+    description_fa:
+      'وقتی جمع سرانهٔ خریداران حقیقی در بازهٔ تعیین‌شده حداقل به اندازهٔ آستانهٔ برتری، بیشتر از جمع سرانهٔ فروشندگان حقیقی باشد.',
     severity: 'warning',
     scopes: ['watchlist'],
     enabledByDefault: true,
@@ -516,7 +526,8 @@ export const RULES = [
   createRule({
     id: 'real_seller_15d',
     title_fa: 'برتری سرانهٔ فروشنده حقیقی',
-    description_fa: 'وقتی جمع سرانهٔ فروشندگان حقیقی در بازهٔ تعیین‌شده حداقل به اندازهٔ آستانهٔ برتری، بیشتر از جمع سرانهٔ خریداران حقیقی باشد.',
+    description_fa:
+      'وقتی جمع سرانهٔ فروشندگان حقیقی در بازهٔ تعیین‌شده حداقل به اندازهٔ آستانهٔ برتری، بیشتر از جمع سرانهٔ خریداران حقیقی باشد.',
     severity: 'warning',
     scopes: ['watchlist'],
     enabledByDefault: true,
@@ -547,7 +558,8 @@ export const RULES = [
   createRule({
     id: 'real_equal',
     title_fa: 'نبود برتری سرانهٔ حقیقی',
-    description_fa: 'وقتی برتری جمع سرانهٔ هیچ‌کدام از خریداران و فروشندگان حقیقی در بازهٔ تعیین‌شده به آستانهٔ برتری نرسد.',
+    description_fa:
+      'وقتی برتری جمع سرانهٔ هیچ‌کدام از خریداران و فروشندگان حقیقی در بازهٔ تعیین‌شده به آستانهٔ برتری نرسد.',
     severity: 'info',
     scopes: ['watchlist'],
     enabledByDefault: true,
@@ -577,7 +589,8 @@ export const RULES = [
   createRule({
     id: 'pe_sector_custom',
     title_fa: 'نزدیک شدن به P/E صنعت (شرط اختصاصی سهم)',
-    description_fa: 'فقط برای سهم‌هایی که در مدیریت سهام شرط P/E اختصاصی دارند؛ فاصلهٔ P/E سهم تا P/E صنعت را نسبت به P/E صنعت می‌سنجد. عدد درصد آستانهٔ نزدیکی است؛ مثلاً با P/E صنعت ۲۰ و آستانهٔ ۱۰٪ در جهت ارزان‌تر، محدودهٔ ۱۸ تا ۲۰ (ارزان‌تر نزدیک به صنعت) و عبور نزدیک تا ۲۲ هشدار می‌دهد و P/E خیلی ارزان‌تر از ۱۸ هشدار نزدیکی ندارد.',
+    description_fa:
+      'فقط برای سهم‌هایی که در مدیریت سهام شرط P/E اختصاصی دارند؛ فاصلهٔ P/E سهم تا P/E صنعت را نسبت به P/E صنعت می‌سنجد. عدد درصد آستانهٔ نزدیکی است؛ مثلاً با P/E صنعت ۲۰ و آستانهٔ ۱۰٪ در جهت ارزان‌تر، محدودهٔ ۱۸ تا ۲۰ (ارزان‌تر نزدیک به صنعت) و عبور نزدیک تا ۲۲ هشدار می‌دهد و P/E خیلی ارزان‌تر از ۱۸ هشدار نزدیکی ندارد.',
     severity: 'warning',
     scopes: ['watchlist'],
     enabledByDefault: true,
@@ -660,7 +673,8 @@ export const RULES = [
   createRule({
     id: 'volume_surge_trading',
     title_fa: 'جهش حجم معاملات',
-    description_fa: 'وقتی حجم معاملات جاری (یا آخرین جلسه) حداقل به اندازهٔ آستانه از میانگین حجم روزهای معاملاتی گذشته بیشتر باشد. این قاعده در رادار نیز فیلتر قابل انتخاب است.',
+    description_fa:
+      'وقتی حجم معاملات جاری (یا آخرین جلسه) حداقل به اندازهٔ آستانه از میانگین حجم روزهای معاملاتی گذشته بیشتر باشد. این قاعده در رادار نیز فیلتر قابل انتخاب است.',
     severity: 'alert',
     scopes: ['watchlist', 'radar'],
     enabledByDefault: true,
@@ -782,7 +796,8 @@ export const RADAR_FILTERS = [
       {
         name: 'minPct',
         type: 'number',
-        label_fa: (state) => `حداقل جهش حجم نسبت به میانگین ${formatNumber(state.settings.volume_avg_days)} روزه`,
+        label_fa: (state) =>
+          `حداقل جهش حجم نسبت به میانگین ${formatNumber(state.settings.volume_avg_days)} روزه`,
         unit: '٪',
         placeholder: 'مثلاً ۳۰',
         min: 0,
@@ -819,7 +834,8 @@ export const RADAR_FILTERS = [
     id: 'change_pct',
     type: 'range',
     label_fa: 'درصد تغییر قیمت',
-    description_fa: 'حداقل و حداکثر درصد تغییر قیمت آخرین معاملهٔ جاری نسبت به قیمت پایانی N روز معاملاتی قبل.',
+    description_fa:
+      'حداقل و حداکثر درصد تغییر قیمت آخرین معاملهٔ جاری نسبت به قیمت پایانی N روز معاملاتی قبل.',
     unit: '٪',
     defaults: { enabled: false, min: null, max: null, days: DEFAULT_RADAR_CHANGE_DAYS },
     fields: [
@@ -880,8 +896,10 @@ export const RADAR_FILTERS = [
       if (!value?.enabled) return true;
       const changePct = computeRadarChangePct(stock, value.days);
       if (!validStockNumber(changePct)) return false;
-      const min = value.min === null || value.min === undefined || value.min === '' ? null : Number(value.min);
-      const max = value.max === null || value.max === undefined || value.max === '' ? null : Number(value.max);
+      const min =
+        value.min === null || value.min === undefined || value.min === '' ? null : Number(value.min);
+      const max =
+        value.max === null || value.max === undefined || value.max === '' ? null : Number(value.max);
       if (min !== null && Number.isFinite(min) && changePct < min) return false;
       if (max !== null && Number.isFinite(max) && changePct > max) return false;
       return true;
@@ -985,9 +1003,7 @@ export function createRadarDraft(appliedFilters, settings) {
 export const RADAR_FILTER_MAP = new Map(RADAR_FILTERS.map((filter) => [filter.id, filter]));
 
 export function createDefaultRadarFilters() {
-  return Object.fromEntries(
-    RADAR_FILTERS.map((filter) => [filter.id, { ...filter.defaults }]),
-  );
+  return Object.fromEntries(RADAR_FILTERS.map((filter) => [filter.id, { ...filter.defaults }]));
 }
 
 export const RADAR_SORT_OPTIONS = [

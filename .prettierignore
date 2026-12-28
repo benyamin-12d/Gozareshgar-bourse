@@ -1,0 +1,14 @@
+node_modules
+dist
+coverage
+test-results
+playwright-report
+docs
+README.md
+prompt.md
+THIRD_PARTY_NOTICES.md
+LICENSE
+public
+src/styles
+src/assets
+package-lock.json

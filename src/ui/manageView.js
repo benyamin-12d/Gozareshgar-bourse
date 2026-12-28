@@ -28,7 +28,9 @@ export function renderManageView(state) {
             </tr>
           </thead>
           <tbody>
-            ${rows.map((row) => `<tr>
+            ${rows
+              .map(
+                (row) => `<tr>
               <td class="col-symbol"><strong>${esc(row.symbol)}</strong></td>
               <td class="col-price">${row.buy_price > 0 ? `<span class="num">${formatPrice(row.buy_price)}</span>` : '<span class="muted">—</span>'}</td>
               <td class="col-price">${row.sale_price > 0 ? `<span class="num">${formatPrice(row.sale_price)}</span>` : '<span class="muted">—</span>'}</td>
@@ -39,7 +41,9 @@ export function renderManageView(state) {
                   <button type="button" class="icon-btn small danger" data-action="delete-stock" data-id="${row.id}" aria-label="حذف ${esc(row.symbol)}" title="حذف">${icon('trash', 17)}</button>
                 </div>
               </td>
-            </tr>`).join('')}
+            </tr>`,
+              )
+              .join('')}
           </tbody>
         </table>
       </div>`

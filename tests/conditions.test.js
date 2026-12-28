@@ -11,11 +11,7 @@ import {
   evaluateRulesForStock,
   evaluateWatchlistReport,
 } from '../src/conditions/engine.js';
-import {
-  computeNdayChange,
-  detectQueue,
-  summarizeFlow,
-} from '../src/domain/metrics.js';
+import { computeNdayChange, detectQueue, summarizeFlow } from '../src/domain/metrics.js';
 import { comparePersian } from '../src/utils/format.js';
 
 const settingDefaults = defaultSettings();
@@ -112,33 +108,53 @@ describe('آستانه‌های مستقل خرید و فروش', () => {
     const relaxedSale = { ...settings, near_sale_threshold_pct: 10.5 };
     expect(rule('near_sale_below').evaluate(stock, relaxedSale, targetRow, {})?.triggered).toBe(true);
     expect(
-      rule('near_buy_above').evaluate(stock, { ...relaxedSale, near_buy_threshold_pct: 0.5 }, targetRow, {})?.triggered,
+      rule('near_buy_above').evaluate(stock, { ...relaxedSale, near_buy_threshold_pct: 0.5 }, targetRow, {})
+        ?.triggered,
     ).toBe(true);
   });
 
   it('نزدیک شدن از پایین و عبور از قیمت فروش را درست تشخیص می‌دهد', () => {
     const stock = baseStock({ basisPrice: 100 });
-    expect(rule('near_sale_below').evaluate(stock, settingDefaults, row({ sale_price: 109 }), {})?.triggered).toBe(true);
-    expect(rule('above_sale_far').evaluate(stock, settingDefaults, row({ sale_price: 80 }), {})?.triggered).toBe(true);
+    expect(
+      rule('near_sale_below').evaluate(stock, settingDefaults, row({ sale_price: 109 }), {})?.triggered,
+    ).toBe(true);
+    expect(
+      rule('above_sale_far').evaluate(stock, settingDefaults, row({ sale_price: 80 }), {})?.triggered,
+    ).toBe(true);
     expect(rule('above_sale_far').evaluate(stock, settingDefaults, row({ sale_price: 95 }), {})).toBeNull();
-    expect(rule('near_sale_above').evaluate(stock, settingDefaults, row({ sale_price: 95 }), {})?.triggered).toBe(true);
+    expect(
+      rule('near_sale_above').evaluate(stock, settingDefaults, row({ sale_price: 95 }), {})?.triggered,
+    ).toBe(true);
   });
 
   it('نزدیک شدن به قیمت خرید از بالا و پایین و فاصلهٔ زیاد را درست تشخیص می‌دهد', () => {
     const above = baseStock({ basisPrice: 105 });
     const below = baseStock({ basisPrice: 95 });
     const far = baseStock({ basisPrice: 80 });
-    expect(rule('near_buy_above').evaluate(above, settingDefaults, row({ buy_price: 100 }), {})?.triggered).toBe(true);
-    expect(rule('near_buy_below').evaluate(below, settingDefaults, row({ buy_price: 100 }), {})?.triggered).toBe(true);
-    expect(rule('below_buy_far').evaluate(far, settingDefaults, row({ buy_price: 100 }), {})?.triggered).toBe(true);
+    expect(
+      rule('near_buy_above').evaluate(above, settingDefaults, row({ buy_price: 100 }), {})?.triggered,
+    ).toBe(true);
+    expect(
+      rule('near_buy_below').evaluate(below, settingDefaults, row({ buy_price: 100 }), {})?.triggered,
+    ).toBe(true);
+    expect(rule('below_buy_far').evaluate(far, settingDefaults, row({ buy_price: 100 }), {})?.triggered).toBe(
+      true,
+    );
     expect(rule('below_buy_far').severity).toBe('info');
   });
 
   it('در نبود تارگت یا قیمت مبنای معتبر هشداری تولید نمی‌شود', () => {
     const stock = baseStock({ basisPrice: 100 });
-    expect(rule('near_sale_below').evaluate(stock, settingDefaults, row({ sale_price: null }), {})).toBeNull();
     expect(
-      rule('near_buy_above').evaluate(baseStock({ basisPrice: 0 }), settingDefaults, row({ buy_price: 100 }), {}),
+      rule('near_sale_below').evaluate(stock, settingDefaults, row({ sale_price: null }), {}),
+    ).toBeNull();
+    expect(
+      rule('near_buy_above').evaluate(
+        baseStock({ basisPrice: 0 }),
+        settingDefaults,
+        row({ buy_price: 100 }),
+        {},
+      ),
     ).toBeNull();
   });
 });
@@ -180,10 +196,26 @@ describe('شرط P/E اختصاصی سهم (نزدیک شدن به P/E صنعت 
   });
 
   it('جهت گران‌تر آینهٔ رفتار است: ۲۰ تا ۲۲ نزدیک‌شدن از بالا، ۱۸ تا ۲۰ عبور نزدیک و زیر ۱۸ دور', () => {
-    expect(evalPe(20.5, 'expensive')).toMatchObject({ triggered: true, kind: 'near-approach', severity: 'warning' });
-    expect(evalPe(22, 'expensive')).toMatchObject({ triggered: true, kind: 'near-approach', severity: 'warning' });
-    expect(evalPe(19, 'expensive')).toMatchObject({ triggered: true, kind: 'near-cross', severity: 'warning' });
-    expect(evalPe(18, 'expensive')).toMatchObject({ triggered: true, kind: 'near-cross', severity: 'warning' });
+    expect(evalPe(20.5, 'expensive')).toMatchObject({
+      triggered: true,
+      kind: 'near-approach',
+      severity: 'warning',
+    });
+    expect(evalPe(22, 'expensive')).toMatchObject({
+      triggered: true,
+      kind: 'near-approach',
+      severity: 'warning',
+    });
+    expect(evalPe(19, 'expensive')).toMatchObject({
+      triggered: true,
+      kind: 'near-cross',
+      severity: 'warning',
+    });
+    expect(evalPe(18, 'expensive')).toMatchObject({
+      triggered: true,
+      kind: 'near-cross',
+      severity: 'warning',
+    });
     expect(evalPe(22.1, 'expensive')).toBeNull();
     expect(evalPe(17.9, 'expensive')).toMatchObject({ triggered: true, kind: 'far-cross', severity: 'info' });
   });
@@ -192,7 +224,12 @@ describe('شرط P/E اختصاصی سهم (نزدیک شدن به P/E صنعت 
     expect(evalPe(18, 'cheaper', 10).kind).toBe('near-approach');
     expect(evalPe(22, 'cheaper', 10).kind).toBe('near-cross');
     expect(
-      rule('pe_sector_custom').evaluate(baseStock({ pe: 12, sectorPE: 10 }), settingDefaults, row({ pe_cond_dir: null, pe_cond_pct: null }), {}),
+      rule('pe_sector_custom').evaluate(
+        baseStock({ pe: 12, sectorPE: 10 }),
+        settingDefaults,
+        row({ pe_cond_dir: null, pe_cond_pct: null }),
+        {},
+      ),
     ).toBeNull();
     expect(evalPe(18, 'cheaper', 0)).toBeNull();
     expect(evalPe(18, 'invalid', 10)).toBeNull();
@@ -428,15 +465,37 @@ describe('تشخیص صف و جریان حقیقی', () => {
 describe('رادار بازار', () => {
   const settings = settingDefaults;
   const stocks = [
-    withNdayChange({ insCode: '1', symbol: 'فولاد', peGap: 25, volumeSurgePct: 50, value: 5e9, sectorCode: '27', pe: 10 }, 3),
-    withNdayChange({ insCode: '2', symbol: 'خودرو', peGap: -30, volumeSurgePct: 10, value: 2e9, sectorCode: '34', pe: 5 }, -1),
-    withNdayChange({ insCode: '3', symbol: 'شستا', peGap: null, volumeSurgePct: 80, value: 8e9, sectorCode: '56', pe: null }, 5),
-    withNdayChange({ insCode: '4', symbol: 'کگل', peGap: 10, volumeSurgePct: 30, value: 1e9, sectorCode: '27', pe: 8 }, 0.5),
+    withNdayChange(
+      { insCode: '1', symbol: 'فولاد', peGap: 25, volumeSurgePct: 50, value: 5e9, sectorCode: '27', pe: 10 },
+      3,
+    ),
+    withNdayChange(
+      { insCode: '2', symbol: 'خودرو', peGap: -30, volumeSurgePct: 10, value: 2e9, sectorCode: '34', pe: 5 },
+      -1,
+    ),
+    withNdayChange(
+      {
+        insCode: '3',
+        symbol: 'شستا',
+        peGap: null,
+        volumeSurgePct: 80,
+        value: 8e9,
+        sectorCode: '56',
+        pe: null,
+      },
+      5,
+    ),
+    withNdayChange(
+      { insCode: '4', symbol: 'کگل', peGap: 10, volumeSurgePct: 30, value: 1e9, sectorCode: '27', pe: 8 },
+      0.5,
+    ),
   ];
 
   it('بدون فیلتر، ترتیب پیش‌فرض الفبایی بر اساس نماد است', () => {
     const result = applyRadarFilters(stocks, null, null, settings);
-    const expected = [...stocks].sort((a, b) => comparePersian(a.symbol, b.symbol)).map((item) => item.symbol);
+    const expected = [...stocks]
+      .sort((a, b) => comparePersian(a.symbol, b.symbol))
+      .map((item) => item.symbol);
     expect(result.map((item) => item.symbol)).toEqual(expected);
   });
 

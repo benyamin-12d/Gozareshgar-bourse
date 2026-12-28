@@ -81,7 +81,9 @@ describe('دادهٔ پایانی تک‌نماد (GetClosingPriceInfo) به‌�
   });
 
   it('تاریخ ناهماهنگ یا قیمت پایانی نامعتبر را رد می‌کند', () => {
-    expect(normalizeClosingInfoStock(kavanClosingPayload, { date: 20261225, baseStock: kavanBase })).toBeNull();
+    expect(
+      normalizeClosingInfoStock(kavanClosingPayload, { date: 20261225, baseStock: kavanBase }),
+    ).toBeNull();
     expect(
       normalizeClosingInfoStock(
         { closingPriceInfo: { ...kavanClosingPayload.closingPriceInfo, pClosing: 0 } },

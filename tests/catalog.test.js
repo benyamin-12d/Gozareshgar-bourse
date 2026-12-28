@@ -22,7 +22,11 @@ import {
   normalizePriceHistory,
 } from '../src/domain/normalize.js';
 import { renderDailyView } from '../src/ui/dailyView.js';
-import { renderRadarSearchResult, renderRadarSearchSuggestions, renderRadarView } from '../src/ui/radarView.js';
+import {
+  renderRadarSearchResult,
+  renderRadarSearchSuggestions,
+  renderRadarView,
+} from '../src/ui/radarView.js';
 
 const kavanInfo = normalizeInstrumentInfo({
   instrumentInfo: {
@@ -58,20 +62,110 @@ const kooriInfo = normalizeInstrumentInfo({
 
 const kavanHistory = normalizePriceHistory({
   closingPriceDaily: [
-    { dEven: 20261222, priceMin: 0, priceMax: 0, pClosing: 63130, pDrCotVal: 59520, priceYesterday: 63130, qTotTran5J: 0, qTotCap: 0, zTotTran: 0 },
-    { dEven: 20261221, priceMin: 63130, priceMax: 63130, pClosing: 63130, pDrCotVal: 59520, priceYesterday: 61300, qTotTran5J: 3277199, qTotCap: 206889572870, zTotTran: 19959 },
-    { dEven: 20261220, priceMin: 61300, priceMax: 61300, pClosing: 61300, pDrCotVal: 61300, priceYesterday: 59520, qTotTran5J: 7420102, qTotCap: 454852252600, zTotTran: 67942 },
-    { dEven: 20261219, priceMin: 59520, priceMax: 59520, pClosing: 59520, pDrCotVal: 59520, priceYesterday: 57790, qTotTran5J: 2335880, qTotCap: 139031577600, zTotTran: 20482 },
-    { dEven: 20261216, priceMin: 57790, priceMax: 57790, pClosing: 57790, pDrCotVal: 57790, priceYesterday: 56110, qTotTran5J: 2393354, qTotCap: 138311927660, zTotTran: 20190 },
+    {
+      dEven: 20261222,
+      priceMin: 0,
+      priceMax: 0,
+      pClosing: 63130,
+      pDrCotVal: 59520,
+      priceYesterday: 63130,
+      qTotTran5J: 0,
+      qTotCap: 0,
+      zTotTran: 0,
+    },
+    {
+      dEven: 20261221,
+      priceMin: 63130,
+      priceMax: 63130,
+      pClosing: 63130,
+      pDrCotVal: 59520,
+      priceYesterday: 61300,
+      qTotTran5J: 3277199,
+      qTotCap: 206889572870,
+      zTotTran: 19959,
+    },
+    {
+      dEven: 20261220,
+      priceMin: 61300,
+      priceMax: 61300,
+      pClosing: 61300,
+      pDrCotVal: 61300,
+      priceYesterday: 59520,
+      qTotTran5J: 7420102,
+      qTotCap: 454852252600,
+      zTotTran: 67942,
+    },
+    {
+      dEven: 20261219,
+      priceMin: 59520,
+      priceMax: 59520,
+      pClosing: 59520,
+      pDrCotVal: 59520,
+      priceYesterday: 57790,
+      qTotTran5J: 2335880,
+      qTotCap: 139031577600,
+      zTotTran: 20482,
+    },
+    {
+      dEven: 20261216,
+      priceMin: 57790,
+      priceMax: 57790,
+      pClosing: 57790,
+      pDrCotVal: 57790,
+      priceYesterday: 56110,
+      qTotTran5J: 2393354,
+      qTotCap: 138311927660,
+      zTotTran: 20190,
+    },
   ],
 });
 
 const kooriHistory = normalizePriceHistory({
   closingPriceDaily: [
-    { dEven: 20261222, priceMin: 0, priceMax: 0, pClosing: 10090, pDrCotVal: 10110, priceYesterday: 10090, qTotTran5J: 0, qTotCap: 0, zTotTran: 0 },
-    { dEven: 20261221, priceMin: 0, priceMax: 0, pClosing: 10090, pDrCotVal: 10110, priceYesterday: 10090, qTotTran5J: 0, qTotCap: 0, zTotTran: 0 },
-    { dEven: 20261219, priceMin: 9970, priceMax: 10110, pClosing: 10090, pDrCotVal: 10110, priceYesterday: 9920, qTotTran5J: 34751134, qTotCap: 350647451370, zTotTran: 983 },
-    { dEven: 20261216, priceMin: 9830, priceMax: 9930, pClosing: 9920, pDrCotVal: 9930, priceYesterday: 9740, qTotTran5J: 34901754, qTotCap: 346264517610, zTotTran: 858 },
+    {
+      dEven: 20261222,
+      priceMin: 0,
+      priceMax: 0,
+      pClosing: 10090,
+      pDrCotVal: 10110,
+      priceYesterday: 10090,
+      qTotTran5J: 0,
+      qTotCap: 0,
+      zTotTran: 0,
+    },
+    {
+      dEven: 20261221,
+      priceMin: 0,
+      priceMax: 0,
+      pClosing: 10090,
+      pDrCotVal: 10110,
+      priceYesterday: 10090,
+      qTotTran5J: 0,
+      qTotCap: 0,
+      zTotTran: 0,
+    },
+    {
+      dEven: 20261219,
+      priceMin: 9970,
+      priceMax: 10110,
+      pClosing: 10090,
+      pDrCotVal: 10110,
+      priceYesterday: 9920,
+      qTotTran5J: 34751134,
+      qTotCap: 350647451370,
+      zTotTran: 983,
+    },
+    {
+      dEven: 20261216,
+      priceMin: 9830,
+      priceMax: 9930,
+      pClosing: 9920,
+      pDrCotVal: 9930,
+      priceYesterday: 9740,
+      qTotTran5J: 34901754,
+      qTotCap: 346264517610,
+      zTotTran: 858,
+    },
   ],
 });
 
@@ -96,9 +190,30 @@ describe('پوشش بازار پایه و نمادهای متوقف', () => {
   it('آخرین وضعیت هر ابزار را از GetInstrumentStateTop بدون تکرار برمی‌دارد و متوقف را تشخیص می‌دهد', () => {
     const latest = latestInstrumentStates({
       instrumentState: [
-        { idn: 1, dEven: 20261218, insCode: '29712227786531574', lVal18AFC: 'كاوان', cEtaval: 'A ', cEtavalTitle: 'مجاز' },
-        { idn: 2, dEven: 20261221, insCode: '29712227786531574', lVal18AFC: 'كاوان', cEtaval: 'I ', cEtavalTitle: 'ممنوع' },
-        { idn: 3, dEven: 20261221, insCode: '29712227786531574', lVal18AFC: 'كاوان', cEtaval: 'IS', cEtavalTitle: 'ممنوع-متوقف' },
+        {
+          idn: 1,
+          dEven: 20261218,
+          insCode: '29712227786531574',
+          lVal18AFC: 'كاوان',
+          cEtaval: 'A ',
+          cEtavalTitle: 'مجاز',
+        },
+        {
+          idn: 2,
+          dEven: 20261221,
+          insCode: '29712227786531574',
+          lVal18AFC: 'كاوان',
+          cEtaval: 'I ',
+          cEtavalTitle: 'ممنوع',
+        },
+        {
+          idn: 3,
+          dEven: 20261221,
+          insCode: '29712227786531574',
+          lVal18AFC: 'كاوان',
+          cEtaval: 'IS',
+          cEtavalTitle: 'ممنوع-متوقف',
+        },
         { idn: 4, dEven: 20261222, insCode: '123', lVal18AFC: 'فولاد', cEtaval: 'A ', cEtavalTitle: 'مجاز' },
       ],
     });
@@ -110,11 +225,19 @@ describe('پوشش بازار پایه و نمادهای متوقف', () => {
 
   it('فیلتر اولیه نامزدهای عادی متوقف، کاوان/کروی را نگه می‌دارد و صندوق/اوراق/حق تقدم را کنار می‌گذارد', () => {
     expect(looksLikeOrdinaryHaltedCandidate({ lVal18AFC: 'كاوان', lVal30: 'مس كاوان نماد' })).toBe(true);
-    expect(looksLikeOrdinaryHaltedCandidate({ lVal18AFC: 'كروي', lVal30: 'توسعه معادن روي ايران' })).toBe(true);
-    expect(looksLikeOrdinaryHaltedCandidate({ lVal18AFC: 'سپيدما4', lVal30: 'صندوق سپید دماوند' })).toBe(false);
+    expect(looksLikeOrdinaryHaltedCandidate({ lVal18AFC: 'كروي', lVal30: 'توسعه معادن روي ايران' })).toBe(
+      true,
+    );
+    expect(looksLikeOrdinaryHaltedCandidate({ lVal18AFC: 'سپيدما4', lVal30: 'صندوق سپید دماوند' })).toBe(
+      false,
+    );
     expect(looksLikeOrdinaryHaltedCandidate({ lVal18AFC: 'فروسح', lVal30: 'ح.فروسيليس ايران' })).toBe(false);
-    expect(looksLikeOrdinaryHaltedCandidate({ lVal18AFC: 'پتروپاك052', lVal30: 'مرابحه پتروپاك' })).toBe(false);
-    expect(looksLikeOrdinaryHaltedCandidate({ lVal18AFC: 'اراد1934', lVal30: 'مرابحه عام دولت' })).toBe(false);
+    expect(looksLikeOrdinaryHaltedCandidate({ lVal18AFC: 'پتروپاك052', lVal30: 'مرابحه پتروپاك' })).toBe(
+      false,
+    );
+    expect(looksLikeOrdinaryHaltedCandidate({ lVal18AFC: 'اراد1934', lVal30: 'مرابحه عام دولت' })).toBe(
+      false,
+    );
   });
 
   it('کاوان و کروی از تاریخچهٔ روزانه (با نادیده‌گرفتن ردیف‌های صفر بعد از توقف) ساخته می‌شوند', () => {
@@ -205,12 +328,35 @@ describe('پوشش بازار پایه و نمادهای متوقف', () => {
 
   it('رکوردهای قدیمی کاتالوگ (بدون نسخه/میانگین حجم/تاریخچهٔ قیمت) برای بازسازی علامت می‌خورند', () => {
     expect(CATALOG_VERSION).toBeGreaterThanOrEqual(2);
-    const stale = { insCode: '29712227786531574', symbol: 'کاوان', halted: true, lastTradeDate: 20261221, pe: null };
+    const stale = {
+      insCode: '29712227786531574',
+      symbol: 'کاوان',
+      halted: true,
+      lastTradeDate: 20261221,
+      pe: null,
+    };
     expect(catalogEntryNeedsRefresh(stale)).toBe(true);
-    expect(catalogEntryNeedsRefresh({ ...stale, catalogVersion: CATALOG_VERSION, pe: 11.25, catalogVolumes: [1], catalogCloses: [2] })).toBe(false);
-    expect(catalogEntryNeedsRefresh({ ...stale, catalogVersion: CATALOG_VERSION, catalogVolumes: [], catalogCloses: [2] })).toBe(true);
+    expect(
+      catalogEntryNeedsRefresh({
+        ...stale,
+        catalogVersion: CATALOG_VERSION,
+        pe: 11.25,
+        catalogVolumes: [1],
+        catalogCloses: [2],
+      }),
+    ).toBe(false);
+    expect(
+      catalogEntryNeedsRefresh({
+        ...stale,
+        catalogVersion: CATALOG_VERSION,
+        catalogVolumes: [],
+        catalogCloses: [2],
+      }),
+    ).toBe(true);
 
-    const kavan = compactCatalogStock(buildHaltedStockFromInfo(kavanInfo, kavanHistory, { haltedSince: 20261221 }));
+    const kavan = compactCatalogStock(
+      buildHaltedStockFromInfo(kavanInfo, kavanHistory, { haltedSince: 20261221 }),
+    );
     expect(kavan.catalogVersion).toBe(CATALOG_VERSION);
     expect(kavan.catalogVolumes.length).toBeGreaterThan(1);
     expect(kavan.catalogCloses.length).toBeGreaterThan(0);
@@ -220,10 +366,34 @@ describe('پوشش بازار پایه و نمادهای متوقف', () => {
 
   it('در کاتالوگ، متوقف‌های غایب از اسنپ‌شات فعال اضافه می‌شوند و نماد واچ‌لیست هم گم نمی‌شود', () => {
     const active = [{ insCode: '1', symbol: 'فولاد', halted: false }];
-    const kavanEntry = compactCatalogStock(buildHaltedStockFromInfo(kavanInfo, kavanHistory, { haltedSince: 20261221 }));
-    const kooriEntry = compactCatalogStock(buildHaltedStockFromInfo(kooriInfo, kooriHistory, { haltedSince: 20261219 }));
-    const watchedActiveMeta = compactCatalogStock({ insCode: '2', insID: 'X', symbol: 'تفيرو', name: 'تست', halted: false, yVal: 309, flow: 4, priceLast: 100, priceClose: 100 });
-    const unwatchedMeta = compactCatalogStock({ insCode: '3', insID: 'Y', symbol: 'سایر', name: 'سایر', halted: false, yVal: 300, flow: 1, priceLast: 100, priceClose: 100 });
+    const kavanEntry = compactCatalogStock(
+      buildHaltedStockFromInfo(kavanInfo, kavanHistory, { haltedSince: 20261221 }),
+    );
+    const kooriEntry = compactCatalogStock(
+      buildHaltedStockFromInfo(kooriInfo, kooriHistory, { haltedSince: 20261219 }),
+    );
+    const watchedActiveMeta = compactCatalogStock({
+      insCode: '2',
+      insID: 'X',
+      symbol: 'تفيرو',
+      name: 'تست',
+      halted: false,
+      yVal: 309,
+      flow: 4,
+      priceLast: 100,
+      priceClose: 100,
+    });
+    const unwatchedMeta = compactCatalogStock({
+      insCode: '3',
+      insID: 'Y',
+      symbol: 'سایر',
+      name: 'سایر',
+      halted: false,
+      yVal: 300,
+      flow: 1,
+      priceLast: 100,
+      priceClose: 100,
+    });
     const activeHalted = compactCatalogStock({ ...kavanEntry, insCode: '1', symbol: 'فولاد', halted: true });
     const catalog = new Map([
       ['29712227786531574', kavanEntry],
@@ -245,10 +415,25 @@ describe('پوشش بازار پایه و نمادهای متوقف', () => {
     const stock = enrichStock(buildHaltedStockFromInfo(kavanInfo, kavanHistory, { haltedSince: 20261221 }), {
       info: kavanInfo,
       settings,
-      volumeStat: catalogVolumeStat(buildHaltedStockFromInfo(kavanInfo, kavanHistory), settings.volume_avg_days),
+      volumeStat: catalogVolumeStat(
+        buildHaltedStockFromInfo(kavanInfo, kavanHistory),
+        settings.volume_avg_days,
+      ),
       flowRecords: [
-        { date: 20261221, buyIndividualValue: 206889572870, buyIndividualCount: 121, sellIndividualValue: 80550660370, sellIndividualCount: 19804 },
-        { date: 20261220, buyIndividualValue: 449335252600, buyIndividualCount: 316, sellIndividualValue: 389711501100, sellIndividualCount: 67493 },
+        {
+          date: 20261221,
+          buyIndividualValue: 206889572870,
+          buyIndividualCount: 121,
+          sellIndividualValue: 80550660370,
+          sellIndividualCount: 19804,
+        },
+        {
+          date: 20261220,
+          buyIndividualValue: 449335252600,
+          buyIndividualCount: 316,
+          sellIndividualValue: 389711501100,
+          sellIndividualCount: 67493,
+        },
       ],
     });
     expect(stock.changePct).toBeGreaterThan(0);

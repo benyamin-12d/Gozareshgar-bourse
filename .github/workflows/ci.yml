@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run test:coverage
+      - run: npm run build
+      - name: Check production build excludes test hooks
+        run: |
+          if grep -r "__bourseTest\|__bourseApp" dist; then
+            echo "Test hook leaked into production build"
+            exit 1
+          fi
+      - name: Check license files in dist
+        run: |
+          test -f dist/licenses/OFL-Vazirmatn.txt
+          test -f dist/licenses/wa-sqlite-MIT.txt
+      - name: Install Chrome for E2E
+        run: |
+          if [ ! -x /usr/bin/google-chrome ] && [ ! -x /usr/bin/google-chrome-stable ]; then
+            sudo apt-get update
+            sudo apt-get install -y google-chrome-stable || npx playwright install chrome
+          fi
+      - run: npm run test:e2e
+      - run: npm run size
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: test-results
+          path: test-results/
+          if-no-files-found: ignore

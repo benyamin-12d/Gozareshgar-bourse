@@ -94,7 +94,9 @@ export class Repository {
   }
 
   async getWatchlistRowBySymbol(symbol) {
-    const rows = await this.db.query('SELECT * FROM watchlist WHERE symbol = ? COLLATE NOCASE LIMIT 1', [symbol]);
+    const rows = await this.db.query('SELECT * FROM watchlist WHERE symbol = ? COLLATE NOCASE LIMIT 1', [
+      symbol,
+    ]);
     return rows[0] ? mapWatchlistRow(rows[0]) : null;
   }
 
@@ -106,10 +108,12 @@ export class Repository {
   async saveWatchlistItem(item) {
     const now = new Date().toISOString();
     const note = item.note ?? '';
-    const peDir = item.pe_cond_dir === 'cheaper' || item.pe_cond_dir === 'expensive' ? item.pe_cond_dir : null;
+    const peDir =
+      item.pe_cond_dir === 'cheaper' || item.pe_cond_dir === 'expensive' ? item.pe_cond_dir : null;
     const pePct = peDir && Number.isFinite(Number(item.pe_cond_pct)) ? Number(item.pe_cond_pct) : null;
     const buyPrice = item.buy_price === null || item.buy_price === undefined ? null : Number(item.buy_price);
-    const salePrice = item.sale_price === null || item.sale_price === undefined ? null : Number(item.sale_price);
+    const salePrice =
+      item.sale_price === null || item.sale_price === undefined ? null : Number(item.sale_price);
     if (item.id) {
       await this.db.run(
         `UPDATE watchlist
@@ -151,7 +155,11 @@ export class Repository {
   }
 
   async updateWatchlistIdentity(id, { insCode, name }) {
-    await this.db.run('UPDATE watchlist SET ins_code = ?, name = ? WHERE id = ?', [insCode ?? null, name ?? '', id]);
+    await this.db.run('UPDATE watchlist SET ins_code = ?, name = ? WHERE id = ?', [
+      insCode ?? null,
+      name ?? '',
+      id,
+    ]);
   }
 
   async deleteWatchlistItem(id) {
@@ -159,7 +167,9 @@ export class Repository {
   }
 
   async getSnapshot(key) {
-    const rows = await this.db.query('SELECT json, updated_at FROM snapshot_cache WHERE key = ? LIMIT 1', [key]);
+    const rows = await this.db.query('SELECT json, updated_at FROM snapshot_cache WHERE key = ? LIMIT 1', [
+      key,
+    ]);
     if (!rows[0]) return { data: null, updatedAt: null };
     return { data: parseJson(rows[0].json, null), updatedAt: rows[0].updated_at };
   }
@@ -179,7 +189,13 @@ export class Repository {
     return new Map(rows.map((row) => [String(row.sector_code), { ...row }]));
   }
 
-  async setSectorCache({ sectorCode, sectorName, sectorPe, source = 'direct', updatedAt = new Date().toISOString() }) {
+  async setSectorCache({
+    sectorCode,
+    sectorName,
+    sectorPe,
+    source = 'direct',
+    updatedAt = new Date().toISOString(),
+  }) {
     await this.db.run(
       `INSERT INTO sector_pe_cache(sector_code, sector_name, sector_pe, source, updated_at)
        VALUES (?, ?, ?, ?, ?)
@@ -218,7 +234,9 @@ export class Repository {
   }
 
   async getDailyCloseCount() {
-    const rows = await this.db.query('SELECT COUNT(*) AS count FROM daily_volume WHERE close IS NOT NULL AND close > 0');
+    const rows = await this.db.query(
+      'SELECT COUNT(*) AS count FROM daily_volume WHERE close IS NOT NULL AND close > 0',
+    );
     return Number(rows[0]?.count ?? 0);
   }
 
@@ -372,7 +390,10 @@ export class Repository {
   }
 
   async getPriceHistoryCache(insCode) {
-    const rows = await this.db.query('SELECT json, updated_at FROM price_history_cache WHERE ins_code = ? LIMIT 1', [String(insCode)]);
+    const rows = await this.db.query(
+      'SELECT json, updated_at FROM price_history_cache WHERE ins_code = ? LIMIT 1',
+      [String(insCode)],
+    );
     if (!rows[0]) return null;
     return { rows: parseJson(rows[0].json, []), updatedAt: rows[0].updated_at };
   }
@@ -397,7 +418,9 @@ export class Repository {
   }
 
   async getFlowCache(insCode) {
-    const rows = await this.db.query('SELECT * FROM real_flow_cache WHERE ins_code = ? LIMIT 1', [String(insCode)]);
+    const rows = await this.db.query('SELECT * FROM real_flow_cache WHERE ins_code = ? LIMIT 1', [
+      String(insCode),
+    ]);
     if (!rows[0]) return null;
     const data = parseJson(rows[0].json, null);
     if (!data) return null;

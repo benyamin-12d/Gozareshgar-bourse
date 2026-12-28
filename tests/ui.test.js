@@ -10,10 +10,34 @@ import { renderDailyView } from '../src/ui/dailyView.js';
 import { renderNotices, renderHeader } from '../src/ui/chrome.js';
 import { resolveSessionTargetDate, selectSessionDisplay } from '../src/domain/session.js';
 
-const dailyStocks = [{ insCode: '1', insID: 'IRO1AAA0001', symbol: 'آزمون', name: 'آزمایشی', priceLast: 100, priceClose: 100, priceYesterday: 95, volume: 10, value: 1000, trades: 2, bestLimits: [], queueUnavailable: true, maxAllowed: null, minAllowed: null, sectorCode: '27', yVal: 300, flow: 1, board: 'N1' }];
-const dailySession = (tradeDate) => ({ tradeDate, fetchedAt: '2026-12-21T08:00:00.000Z', stocks: dailyStocks, totalInstruments: 1 });
-const liveSession = (tradeDate) => ({ tradeDate, capturedAt: '2026-12-21T07:00:00.000Z', fetchedAt: '2026-12-21T07:00:00.000Z', stocks: [{ ...dailyStocks[0], queueUnavailable: false, bestLimits: [] }], totalInstruments: 1 });
-
+const dailyStocks = [
+  {
+    insCode: '1',
+    insID: 'IRO1AAA0001',
+    symbol: 'آزمون',
+    name: 'آزمایشی',
+    priceLast: 100,
+    priceClose: 100,
+    priceYesterday: 95,
+    volume: 10,
+    value: 1000,
+    trades: 2,
+    bestLimits: [],
+    queueUnavailable: true,
+    maxAllowed: null,
+    minAllowed: null,
+    sectorCode: '27',
+    yVal: 300,
+    flow: 1,
+    board: 'N1',
+  },
+];
+const dailySession = (tradeDate) => ({
+  tradeDate,
+  fetchedAt: '2026-12-21T08:00:00.000Z',
+  stocks: dailyStocks,
+  totalInstruments: 1,
+});
 describe('تعیین جلسهٔ مرجع (اصلاح پیام آخرین جلسه)', () => {
   it('وقتی marketActivityDEven جلوتر ولی بدون معامله/ارزش است، جلسهٔ واقعی موجود (۰۹/۳۰) را انتخاب می‌کند', () => {
     const overview = normalizeIndexOverview({
@@ -140,7 +164,12 @@ describe('هشدارهای مهم نزدیک شدن به قیمت هدف', () =>
     const rule = RULES.find((item) => item.id === 'near_sale_below');
     const stock = { symbol: 'آزمون', basisPrice: 100 };
     const result = rule.evaluate(stock, defaultSettings(), { sale_price: 108 }, {});
-    expect(result).toMatchObject({ triggered: true, id: 'near_sale_below', severity: 'warning', important: true });
+    expect(result).toMatchObject({
+      triggered: true,
+      id: 'near_sale_below',
+      severity: 'warning',
+      important: true,
+    });
   });
 
   it('گزارش روزانه هشدارهای مهم را جدا و بالای بقیه هشدارها با کلاس‌های قرمز نمایش می‌دهد', () => {
@@ -219,13 +248,43 @@ describe('گروه‌بندی «هشدارها و اخطارها» بر اساس
     unavailable: 0,
   };
   const alerts = [
-    { id: 'a1', severity: 'alert', important: false, badge: 'جهش صف خرید', symbol: 'فولاد', insCode: '1', title: 'a', message: 'متن ۱' },
-    { id: 'w1', severity: 'warning', important: false, badge: 'سرانه خرید', symbol: 'فولاد', insCode: '1', title: 'w', message: 'متن ۲' },
-    { id: 'w2', severity: 'warning', important: false, badge: 'P/E ارزان‌تر', symbol: 'خودرو', insCode: '2', title: 'w', message: 'متن ۳' },
+    {
+      id: 'a1',
+      severity: 'alert',
+      important: false,
+      badge: 'جهش صف خرید',
+      symbol: 'فولاد',
+      insCode: '1',
+      title: 'a',
+      message: 'متن ۱',
+    },
+    {
+      id: 'w1',
+      severity: 'warning',
+      important: false,
+      badge: 'سرانه خرید',
+      symbol: 'فولاد',
+      insCode: '1',
+      title: 'w',
+      message: 'متن ۲',
+    },
+    {
+      id: 'w2',
+      severity: 'warning',
+      important: false,
+      badge: 'P/E ارزان‌تر',
+      symbol: 'خودرو',
+      insCode: '2',
+      title: 'w',
+      message: 'متن ۳',
+    },
   ];
   const baseState = (overrides = {}) => ({
     view: 'daily',
-    watchlist: [{ id: 1, symbol: 'فولاد' }, { id: 2, symbol: 'خودرو' }],
+    watchlist: [
+      { id: 1, symbol: 'فولاد' },
+      { id: 2, symbol: 'خودرو' },
+    ],
     settings: defaultSettings(),
     stocks: [{}],
     report: { alerts, counts, items: [], dataIssues: [] },
@@ -266,7 +325,12 @@ describe('گروه‌بندی «هشدارها و اخطارها» بر اساس
     };
     const html = renderDailyView(
       baseState({
-        report: { alerts: [important, ...alerts], counts: { ...counts, warnings: 5 }, items: [], dataIssues: [] },
+        report: {
+          alerts: [important, ...alerts],
+          counts: { ...counts, warnings: 5 },
+          items: [],
+          dataIssues: [],
+        },
         ui: { modal: null, sheet: null, alertGroupOverrides: new Map([['1', true]]) },
       }),
     );
@@ -330,7 +394,15 @@ describe('جست‌وجوی رادار و چیپ تغییر N روزه', () => {
     stocks: [{}],
     radarBase: [
       radarStock(),
-      radarStock({ insCode: '2', insID: 'IRO1SSCO0001', symbol: 'سيسكو', name: 'فولاد سيرجان', basisPrice: 8300, priceLast: 8300, changePct: -0.5 }),
+      radarStock({
+        insCode: '2',
+        insID: 'IRO1SSCO0001',
+        symbol: 'سيسكو',
+        name: 'فولاد سيرجان',
+        basisPrice: 8300,
+        priceLast: 8300,
+        changePct: -0.5,
+      }),
     ],
     radarState: { filters, sort: null, visibleCount: 40 },
     radarSearch: { query: '', selectedInsCode: null },
@@ -346,13 +418,17 @@ describe('جست‌وجوی رادار و چیپ تغییر N روزه', () => {
   });
 
   it('در حالت عادی کادر جست‌وجو در رادار هست ولی چیپ تغییر N روزه وقتی فیلتر تغییر قیمت غیرفعال است نمایش داده نمی‌شود', () => {
-    const html = renderRadarView(baseState({ change_pct: { enabled: false, min: null, max: null, days: 16 } }));
+    const html = renderRadarView(
+      baseState({ change_pct: { enabled: false, min: null, max: null, days: 16 } }),
+    );
     expect(html).toContain('id="radar-search"');
     expect(html).not.toContain('change-nday');
   });
 
   it('با فعال بودن فیلتر درصد تغییر قیمت، چیپ «تغییر ۱۶ روزه» با مقدار محاسبه‌شده روی کارت‌ها می‌آید', () => {
-    const html = renderRadarView(baseState({ change_pct: { enabled: true, min: null, max: null, days: 16 } }));
+    const html = renderRadarView(
+      baseState({ change_pct: { enabled: true, min: null, max: null, days: 16 } }),
+    );
     expect(html).toContain('change-nday');
     expect(html).toContain('تغییر ۱۶ روزه');
     // priceLast 5900 / past close 5000 - 1 = +18%

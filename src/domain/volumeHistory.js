@@ -14,14 +14,10 @@ export function rankVolumeHistoryDates({
   const ref = Number(refDate) > 0 ? Number(refDate) : 0;
   const orderedDates = [
     ...new Set(
-      (tradingDates || [])
-        .map(Number)
-        .filter((date) => Number.isFinite(date) && date > 0 && date < ref),
+      (tradingDates || []).map(Number).filter((date) => Number.isFinite(date) && date > 0 && date < ref),
     ),
   ].sort((a, b) => b - a);
-  const stored = new Set(
-    (storedDates || []).map(Number).filter((date) => Number.isFinite(date) && date > 0),
-  );
+  const stored = new Set((storedDates || []).map(Number).filter((date) => Number.isFinite(date) && date > 0));
   const windowDates = orderedDates.slice(0, target);
   const missingWindowDates = windowDates.filter((date) => !stored.has(date));
   const storedCount = orderedDates.filter((date) => stored.has(date)).length;

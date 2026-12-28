@@ -129,7 +129,9 @@ export function getNextMarketOpen(dateInput = new Date()) {
  * اگر متن ناشناخته باشد null برمی‌گرداند تا از ساعت محلی به‌عنوان fallback استفاده شود.
  */
 export function classifyMarketStateTitle(rawTitle) {
-  const text = normalizePersianText(rawTitle ?? '').replace(/\s+/g, ' ').trim();
+  const text = normalizePersianText(rawTitle ?? '')
+    .replace(/\s+/g, ' ')
+    .trim();
   if (!text) return null;
   if (/(پیش|قبل).{0,12}(بازگشایی|گشایش)|پیش‌?گشایش|آماده.{0,10}بازگشایی|مقدماتی/.test(text)) {
     return {
@@ -151,7 +153,10 @@ export function classifyMarketStateTitle(rawTitle) {
       reason: 'اعلام سرور: بازار بسته است',
     };
   }
-  if (/(^|[\s،,])باز([\s،,.]|$)/.test(text) || /در حال معامل|معاملات.{0,8}(پیوسته|فعال|جاری)|پیوسته/.test(text)) {
+  if (
+    /(^|[\s،,])باز([\s،,.]|$)/.test(text) ||
+    /در حال معامل|معاملات.{0,8}(پیوسته|فعال|جاری)|پیوسته/.test(text)
+  ) {
     return {
       code: 'open',
       label: 'باز',

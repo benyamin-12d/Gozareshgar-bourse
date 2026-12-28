@@ -122,7 +122,16 @@ const state = {
   volumeFailedAt: 0,
   sectorRefresh: { running: false, done: 0, total: 0, error: null },
   watchlistJob: { running: false, done: 0, total: 0, message: '', error: null },
-  jobs: { market: null, watchlist: null, sectors: null, volumes: null, tradingDates: null, statusCheck: null, catalog: null, dailyRetry: null },
+  jobs: {
+    market: null,
+    watchlist: null,
+    sectors: null,
+    volumes: null,
+    tradingDates: null,
+    statusCheck: null,
+    catalog: null,
+    dailyRetry: null,
+  },
   sectorAttempted: new Set(),
   marketLoading: false,
   marketError: null,
@@ -141,6 +150,7 @@ const state = {
   watchlistBackoffUntil: 0,
   derivedErrors: { watchlist: null, sectors: null, volumes: null },
   ui: { modal: null, sheet: null, diag: { status: 'idle', result: null }, alertGroupOverrides: new Map() },
+  standalone: false,
   now: new Date(),
   lastStatusCode: null,
   timer: null,
@@ -260,7 +270,9 @@ function scheduleCatalogPersist() {
 function mergeStocksIntoCatalog(stocks) {
   if (!Array.isArray(stocks) || stocks.length === 0) return false;
   let changed = false;
-  const watchCodes = new Set(state.watchlist.filter((row) => row.ins_code).map((row) => String(row.ins_code)));
+  const watchCodes = new Set(
+    state.watchlist.filter((row) => row.ins_code).map((row) => String(row.ins_code)),
+  );
   const watchSymbols = new Set(state.watchlist.map((row) => normalizeSymbol(row.symbol)));
   for (const stock of stocks) {
     if (!stock?.insCode || !stock.symbol) continue;
@@ -281,9 +293,9 @@ function mergeStocksIntoCatalog(stocks) {
     const entry = compactCatalogStock({
       ...stock,
       halted: Boolean(stock.halted),
-      haltedSince: stock.halted ? stock.haltedSince ?? null : null,
+      haltedSince: stock.halted ? (stock.haltedSince ?? null) : null,
       haltedTitle: stock.halted ? stock.haltedTitle || 'ممنوع-متوقف' : '',
-      lastTradeDate: stock.halted ? stock.lastTradeDate ?? null : null,
+      lastTradeDate: stock.halted ? (stock.lastTradeDate ?? null) : null,
       queueUnavailable: stock.halted ? true : Boolean(stock.queueUnavailable),
     });
     if (!entry) continue;
@@ -341,9 +353,7 @@ function applyDisplaySession(display) {
   ) {
     const list = [...displayStocks];
     const indexByCode = new Map(list.map((stock, index) => [String(stock.insCode), index]));
-    const closingByCode = new Map(
-      closing.stocks.map((stock) => [String(stock.insCode), stock]),
-    );
+    const closingByCode = new Map(closing.stocks.map((stock) => [String(stock.insCode), stock]));
     const sameDate = closingDate === displayDate;
     let appliedCount = 0;
     for (const row of state.watchlist) {
@@ -380,11 +390,11 @@ function applyDisplaySession(display) {
         trades: entry.trades,
         bestLimits: sameDate && Array.isArray(base?.bestLimits) ? base.bestLimits : [],
         maxAllowed: sameDate
-          ? base?.maxAllowed ?? entry.maxAllowed ?? null
-          : entry.maxAllowed ?? base?.maxAllowed ?? null,
+          ? (base?.maxAllowed ?? entry.maxAllowed ?? null)
+          : (entry.maxAllowed ?? base?.maxAllowed ?? null),
         minAllowed: sameDate
-          ? base?.minAllowed ?? entry.minAllowed ?? null
-          : entry.minAllowed ?? base?.minAllowed ?? null,
+          ? (base?.minAllowed ?? entry.minAllowed ?? null)
+          : (entry.minAllowed ?? base?.minAllowed ?? null),
         queueUnavailable: sameDate && base ? Boolean(base.queueUnavailable) : true,
         closingInfoApplied: true,
         closingInfoDate: closingDate,
@@ -520,7 +530,11 @@ async function loadLocalState() {
   if (liveSnapshot.data && Array.isArray(liveSnapshot.data.stocks) && liveSnapshot.data.stocks.length > 0) {
     state.liveSession = liveSnapshot.data;
   }
-  if (dailySnapshot.data && Array.isArray(dailySnapshot.data.stocks) && dailySnapshot.data.stocks.length > 0) {
+  if (
+    dailySnapshot.data &&
+    Array.isArray(dailySnapshot.data.stocks) &&
+    dailySnapshot.data.stocks.length > 0
+  ) {
     state.dailySession = dailySnapshot.data;
   }
   if (
@@ -531,7 +545,8 @@ async function loadLocalState() {
     state.closingSession = closingSnapshot.data;
   }
   if (!state.liveSession && legacySnapshot.data && Array.isArray(legacySnapshot.data.stocks)) {
-    const inferredDate = Number(indexSnapshot.data?.tradeDate) || Number(datesSnapshot.data?.dates?.[0]) || null;
+    const inferredDate =
+      Number(indexSnapshot.data?.tradeDate) || Number(datesSnapshot.data?.dates?.[0]) || null;
     state.liveSession = {
       tradeDate: inferredDate,
       capturedAt: legacySnapshot.data.fetchedAt || legacySnapshot.updatedAt,
@@ -607,10 +622,7 @@ async function loadDerivedData() {
 function resolveVolumeStat(stock) {
   const stored = state.volumeMap.get(String(stock.insCode)) || null;
   if (stored && stored.avgVolume > 0) return stored;
-  return (
-    catalogVolumeStat(stock, state.settings.volume_avg_days) ||
-    null
-  );
+  return catalogVolumeStat(stock, state.settings.volume_avg_days) || null;
 }
 
 function resolveSessionCloses(stock) {
@@ -635,9 +647,8 @@ function recomputeReport() {
     const flowRecords = state.flowCache.get(stock.insCode)?.records || null;
     const queue = detectQueue(stock, info);
     const queueStats = queue.active
-      ? state.queueStats.get(
-          queueStatsKey(stock.insCode, queue.side, sessionDate, queueWindow.startDate),
-        ) || null
+      ? state.queueStats.get(queueStatsKey(stock.insCode, queue.side, sessionDate, queueWindow.startDate)) ||
+        null
       : null;
     const enriched = enrichStock(stock, {
       info,
@@ -884,7 +895,8 @@ function resolveSessionTargetDate(options = {}) {
 async function checkMarketStatusLight() {
   if (!state.ready || !state.repo || !isOnline() || state.marketLoading || state.jobs.market) return;
   if (state.jobs.statusCheck) return;
-  if (typeof document !== 'undefined' && document.visibilityState && document.visibilityState !== 'visible') return;
+  if (typeof document !== 'undefined' && document.visibilityState && document.visibilityState !== 'visible')
+    return;
   if (Date.now() - (state.lastStatusCheckAt || 0) < 60 * 1000) return;
   state.lastStatusCheckAt = Date.now();
   state.jobs.statusCheck = (async () => {
@@ -935,10 +947,7 @@ const DAILY_SESSION_VALIDATION_VERSION = 1;
 
 function isCompleteDailySession(session) {
   return Boolean(
-    session &&
-      session.complete === true &&
-      Array.isArray(session.stocks) &&
-      session.stocks.length > 0,
+    session && session.complete === true && Array.isArray(session.stocks) && session.stocks.length > 0,
   );
 }
 
@@ -963,9 +972,7 @@ function collectDailyWatchlistCodes(haltedCodes) {
   }
   for (const row of state.watchlist) {
     const stock = resolveStock(row);
-    let code = String(
-      row.ins_code || stock?.insCode || resolveWatchlistInsCode(row) || '',
-    ).trim();
+    let code = String(row.ins_code || stock?.insCode || resolveWatchlistInsCode(row) || '').trim();
     if (!code) {
       code = catalogBySymbol.get(normalizeSymbol(row.symbol || '')) || '';
     }
@@ -1044,8 +1051,7 @@ async function ensureDailySession(
       const stocks = buildDailySessionStocks(rows, metaBase, liveStocks);
       if (!stocks.length) continue;
       const previousCompleteCount =
-        isCompleteDailySession(state.dailySession) &&
-        Number(state.dailySession.tradeDate) !== Number(date)
+        isCompleteDailySession(state.dailySession) && Number(state.dailySession.tradeDate) !== Number(date)
           ? state.dailySession.stocks.length
           : 0;
       const assessment = assessDailyCompleteness({
@@ -1097,10 +1103,7 @@ function statesHaveStocks(session) {
 }
 
 function hasOfficialDailySession(date) {
-  return (
-    isCompleteDailySession(state.dailySession) &&
-    Number(state.dailySession.tradeDate) === Number(date)
-  );
+  return isCompleteDailySession(state.dailySession) && Number(state.dailySession.tradeDate) === Number(date);
 }
 
 const DAILY_RETRY_DELAYS_MS = [5, 10, 20, 30, 60, 120, 240].map((minutes) => minutes * 60 * 1000);
@@ -1125,9 +1128,7 @@ async function fetchMissingClosingStocks(tradeDate) {
   const date = Number(tradeDate);
   if (!(date > 0)) return false;
   const existing =
-    state.closingSession && Number(state.closingSession.tradeDate) === date
-      ? state.closingSession
-      : null;
+    state.closingSession && Number(state.closingSession.tradeDate) === date ? state.closingSession : null;
   const byCode = new Map((existing?.stocks || []).map((stock) => [String(stock.insCode), stock]));
   const targets = [];
   const queuedCodes = new Set();
@@ -1235,7 +1236,7 @@ function maybeRetryOfficialDaily() {
   state.jobs.dailyRetry = job;
 }
 
-async function refreshMarket({ manual = false, reason = 'auto' } = {}) {
+async function refreshMarket({ manual = false, reason: _reason = 'auto' } = {}) {
   if (!state.repo) return Promise.resolve();
   if (state.jobs.market) {
     if (manual) showToast('به‌روزرسانی بازار در حال انجام است…', 'info');
@@ -1472,9 +1473,9 @@ async function runCatalogJob({ force = false } = {}) {
     const watched = watchlistSymbols.has(normalizeSymbol(entry.lVal18AFC ?? ''));
     const knownOrdinary = Boolean(
       existing &&
-        existing.symbol &&
-        [300, 303, 309, 313].includes(Number(existing.yVal)) &&
-        [1, 2, 4].includes(Number(existing.flow)),
+      existing.symbol &&
+      [300, 303, 309, 313].includes(Number(existing.yVal)) &&
+      [1, 2, 4].includes(Number(existing.flow)),
     );
     if (!knownOrdinary && !watched && !looksLikeOrdinaryHaltedCandidate(entry)) continue;
     candidates.push({ code, entry, existing });
@@ -1557,7 +1558,10 @@ async function runCatalogJob({ force = false } = {}) {
       if (retry) stillFailed.push(item);
     });
     if (stillFailed.length > 0) {
-      console.warn('Catalog candidates remained unfetched', stillFailed.map((item) => item.code));
+      console.warn(
+        'Catalog candidates remained unfetched',
+        stillFailed.map((item) => item.code),
+      );
     }
   }
 
@@ -1614,9 +1618,7 @@ async function syncQueueObservations(rows) {
 
 async function syncQueueObservationsForWatchlist() {
   if (!state.watchlist.length || !state.stocks.length) return;
-  const rows = state.watchlist
-    .map((row) => ({ row, stock: resolveStock(row) }))
-    .filter((item) => item.stock);
+  const rows = state.watchlist.map((row) => ({ row, stock: resolveStock(row) })).filter((item) => item.stock);
   if (rows.length) await syncQueueObservations(rows);
 }
 
@@ -1835,9 +1837,7 @@ function kickWatchlistJob({ force = false } = {}) {
 }
 
 async function runWatchlistJob(force) {
-  const rows = state.watchlist
-    .map((row) => ({ row, stock: resolveStock(row) }))
-    .filter((item) => item.stock);
+  const rows = state.watchlist.map((row) => ({ row, stock: resolveStock(row) })).filter((item) => item.stock);
   if (!rows.length) return;
 
   const total = rows.length * 2;
@@ -2055,8 +2055,7 @@ function kickSectorJob({ force = false } = {}) {
         continue;
       }
     }
-    const needsDirect =
-      force || !entry || !isFreshToday(entry.updated_at) || entry.source !== 'direct';
+    const needsDirect = force || !entry || !isFreshToday(entry.updated_at) || entry.source !== 'direct';
     if (!needsDirect) continue;
     if (!force && state.sectorAttempted.has(sectorCode)) continue;
     needed.push({ sectorCode, stock: list[0] });
@@ -2196,11 +2195,7 @@ function kickVolumeJob({ force = false, minDays = 0 } = {}) {
     return state.jobs.volumes;
   }
   if (!state.ready || !state.repo || !isOnline() || !state.stocks.length) return Promise.resolve();
-  if (
-    !force &&
-    state.volumeFailedAt &&
-    Date.now() - state.volumeFailedAt < VOLUME_FAILURE_COOLDOWN_MS
-  ) {
+  if (!force && state.volumeFailedAt && Date.now() - state.volumeFailedAt < VOLUME_FAILURE_COOLDOWN_MS) {
     return Promise.resolve();
   }
 
@@ -2246,10 +2241,10 @@ async function runVolumeJob(force, minDays = 0) {
 
   const metaFresh = Boolean(
     !force &&
-      meta &&
-      Number(meta.refDate) === Number(refDate) &&
-      Number(meta.targetDays) >= targetDays &&
-      Number(meta.builtDays ?? 0) >= targetDays,
+    meta &&
+    Number(meta.refDate) === Number(refDate) &&
+    Number(meta.targetDays) >= targetDays &&
+    Number(meta.builtDays ?? 0) >= targetDays,
   );
 
   if (metaFresh) {
@@ -2266,11 +2261,11 @@ async function runVolumeJob(force, minDays = 0) {
   const lastBuildMs = Date.parse(meta?.builtAt || meta?.updatedAt || '');
   const partialCooldown = Boolean(
     !force &&
-      meta &&
-      Number(meta.targetDays) >= targetDays &&
-      Number(meta.builtDays ?? 0) < Number(meta.targetDays ?? 0) &&
-      Number.isFinite(lastBuildMs) &&
-      Date.now() - lastBuildMs < VOLUME_RETRY_COOLDOWN_MS,
+    meta &&
+    Number(meta.targetDays) >= targetDays &&
+    Number(meta.builtDays ?? 0) < Number(meta.targetDays ?? 0) &&
+    Number.isFinite(lastBuildMs) &&
+    Date.now() - lastBuildMs < VOLUME_RETRY_COOLDOWN_MS,
   );
   if (partialCooldown && plan.storedCount > 0) {
     state.volumeMap = await state.repo.getVolumeMap(state.settings.volume_avg_days);
@@ -2293,7 +2288,10 @@ async function runVolumeJob(force, minDays = 0) {
       try {
         const payload = await api.getDailyMarketHistory(date);
         const dayEntries = [];
-        for (const [rawInsCode, entryDate, volume, close, instrumentId] of extractDailyVolumes(payload, date)) {
+        for (const [rawInsCode, entryDate, volume, close, instrumentId] of extractDailyVolumes(
+          payload,
+          date,
+        )) {
           const insCode =
             (instrumentId && state.insCodeByInsID.get(String(instrumentId))) || String(rawInsCode);
           if (!state.stocksByIns.has(String(insCode))) continue;
@@ -2339,7 +2337,9 @@ async function runVolumeJob(force, minDays = 0) {
   }
 
   if (entries.length === 0 && countStoredInOrder() === 0) {
-    throw new Error('دریافت فایل‌های روزانه برای ساخت میانگین حجم ناموفق بود. اتصال اینترنت، تحریم یا VPN را بررسی کنید.');
+    throw new Error(
+      'دریافت فایل‌های روزانه برای ساخت میانگین حجم ناموفق بود. اتصال اینترنت، تحریم یا VPN را بررسی کنید.',
+    );
   }
 
   if (entries.length > 0) {
@@ -2497,7 +2497,9 @@ function openStockForm({ mode = 'add', id = null, symbol = null } = {}) {
   } else {
     if (symbol) {
       const normalized = normalizeSymbol(symbol);
-      const existing = state.watchlist.find((item) => normalizeSymbol(item.symbol).toLowerCase() === normalized.toLowerCase());
+      const existing = state.watchlist.find(
+        (item) => normalizeSymbol(item.symbol).toLowerCase() === normalized.toLowerCase(),
+      );
       if (existing) {
         state.ui.modal = { type: 'stockForm', mode: 'edit', draft: buildStockDraft(existing) };
         renderOverlays();
@@ -2533,7 +2535,13 @@ function updateSymbolSuggestions(query) {
     const nameText = normalizeSearchText(stock.name);
     if (!symbolText.includes(queryText) && !nameText.includes(queryText)) continue;
     const score =
-      symbolText === queryText ? 0 : symbolText.startsWith(queryText) ? 1 : symbolText.includes(queryText) ? 2 : 3;
+      symbolText === queryText
+        ? 0
+        : symbolText.startsWith(queryText)
+          ? 1
+          : symbolText.includes(queryText)
+            ? 2
+            : 3;
     matches.push({ stock, score });
   }
   matches.sort((a, b) => a.score - b.score || a.stock.symbol.localeCompare(b.stock.symbol, 'fa'));
@@ -2544,9 +2552,13 @@ function updateSymbolSuggestions(query) {
     return;
   }
   container.innerHTML = top
-    .map(({ stock }) => `<button type="button" class="suggestion-item" role="option" data-action="pick-symbol" data-symbol="${esc(stock.symbol)}" data-ins-code="${esc(stock.insCode)}" data-name="${esc(stock.name)}">
+    .map(
+      ({
+        stock,
+      }) => `<button type="button" class="suggestion-item" role="option" data-action="pick-symbol" data-symbol="${esc(stock.symbol)}" data-ins-code="${esc(stock.insCode)}" data-name="${esc(stock.name)}">
       <strong>${esc(stock.symbol)}</strong><span>${esc(stock.name)}</span>
-    </button>`)
+    </button>`,
+    )
     .join('');
   container.hidden = false;
 }
@@ -2619,9 +2631,12 @@ async function saveStockForm(form) {
     return;
   }
 
-  let stock = state.stocksBySymbol.get(symbol) || null;
+  const stock = state.stocksBySymbol.get(symbol) || null;
   if (state.stocks.length > 0 && !stock) {
-    showFormError(`نماد «${symbol}» در اسنپ‌شات فعلی بازار پیدا نشد. نماد را از پیشنهادها انتخاب کنید.`, symbolInput);
+    showFormError(
+      `نماد «${symbol}» در اسنپ‌شات فعلی بازار پیدا نشد. نماد را از پیشنهادها انتخاب کنید.`,
+      symbolInput,
+    );
     return;
   }
 
@@ -2741,7 +2756,7 @@ function resetRadarFilters() {
   showToast('فیلترها و مرتب‌سازی پاک شد؛ نمایش پیش‌فرض الفبایی.', 'info');
 }
 
-function applyRadarFilterForm(form) {
+function applyRadarFilterForm(_form) {
   const errorBox = document.getElementById('filter-error');
   const fail = (message) => {
     if (errorBox) {
@@ -2783,7 +2798,8 @@ function applyRadarFilterForm(form) {
       }
     }
 
-    const validationError = typeof filter.validate === 'function' ? filter.validate(value, state.settings) : null;
+    const validationError =
+      typeof filter.validate === 'function' ? filter.validate(value, state.settings) : null;
     if (validationError) return fail(validationError);
     filters[filter.id] = value;
   }
@@ -2980,7 +2996,7 @@ function bindEvents() {
     } else if (target.id === 'radar-search') {
       state.radarSearch = {
         query: target.value,
-        selectedInsCode: target.value.trim() ? null : state.radarSearch?.selectedInsCode ?? null,
+        selectedInsCode: target.value.trim() ? null : (state.radarSearch?.selectedInsCode ?? null),
       };
       updateRadarSearchUi();
     }

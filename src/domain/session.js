@@ -41,10 +41,10 @@ export function buildDailySessionStocks(rows, baseStocks = [], liveStocks = []) 
       insID: meta.insID || row.insID || '',
       symbol,
       name: meta.name || row.name || '',
-      priceLast: row.priceLast > 0 ? row.priceLast : meta.priceLast ?? 0,
-      priceClose: row.priceClose > 0 ? row.priceClose : meta.priceClose ?? 0,
-      priceYesterday: row.priceYesterday > 0 ? row.priceYesterday : meta.priceYesterday ?? 0,
-      priceFirst: row.priceFirst > 0 ? row.priceFirst : meta.priceFirst ?? 0,
+      priceLast: row.priceLast > 0 ? row.priceLast : (meta.priceLast ?? 0),
+      priceClose: row.priceClose > 0 ? row.priceClose : (meta.priceClose ?? 0),
+      priceYesterday: row.priceYesterday > 0 ? row.priceYesterday : (meta.priceYesterday ?? 0),
+      priceFirst: row.priceFirst > 0 ? row.priceFirst : (meta.priceFirst ?? 0),
       dayMax: row.dayMax > 0 ? row.dayMax : 0,
       dayMin: row.dayMin > 0 ? row.dayMin : 0,
       volume: row.volume,
@@ -101,7 +101,8 @@ function buildDailyDisplay(daily, live) {
       queueUnavailable: false,
     };
   });
-  const queueCapturedAt = attachedQueue && liveSame ? liveSame.capturedAt || liveSame.fetchedAt || null : null;
+  const queueCapturedAt =
+    attachedQueue && liveSame ? liveSame.capturedAt || liveSame.fetchedAt || null : null;
   return {
     tradeDate: Number(daily.tradeDate) || null,
     source: 'daily',
@@ -132,7 +133,8 @@ export function resolveSessionTargetDate({
 } = {}) {
   const overviewDate = Number(overviewTradeDate) > 0 ? Number(overviewTradeDate) : null;
   if (liveOpen) return overviewDate || Number(todayCompact) || null;
-  const activityConfirmed = Number(indexOverview?.activityTrades) > 0 || Number(indexOverview?.activityValue) > 0;
+  const activityConfirmed =
+    Number(indexOverview?.activityTrades) > 0 || Number(indexOverview?.activityValue) > 0;
   const sessionsHaveOverview =
     Boolean(overviewDate) &&
     ((hasStocks(dailySession) && Number(dailySession.tradeDate) === overviewDate) ||
@@ -190,11 +192,7 @@ export function assessDailyCompleteness({
   for (const stock of baseStocks) {
     if (stock?.halted && stock.insCode) halted.add(String(stock.insCode));
   }
-  const matched = new Set(
-    (stocks || [])
-      .map((stock) => String(stock?.insCode ?? '').trim())
-      .filter(Boolean),
-  );
+  const matched = new Set((stocks || []).map((stock) => String(stock?.insCode ?? '').trim()).filter(Boolean));
   const baseActive = new Set(
     (baseStocks || [])
       .map((stock) => {
@@ -207,12 +205,10 @@ export function assessDailyCompleteness({
   const catalogCount = Number(catalogActiveCount) > 0 ? Math.floor(Number(catalogActiveCount)) : 0;
   const expectedCount = Math.max(baseActive.size, previous, catalogCount);
   const requiredRatio =
-    previous > 0 && expectedCount <= previous
-      ? DAILY_PREVIOUS_COVERAGE_RATIO
-      : DAILY_FRESH_COVERAGE_RATIO;
-  const missingWatchlist = [...new Set((watchlistCodes || []).map((code) => String(code)).filter(Boolean))].filter(
-    (code) => !halted.has(code) && !matched.has(code),
-  );
+    previous > 0 && expectedCount <= previous ? DAILY_PREVIOUS_COVERAGE_RATIO : DAILY_FRESH_COVERAGE_RATIO;
+  const missingWatchlist = [
+    ...new Set((watchlistCodes || []).map((code) => String(code)).filter(Boolean)),
+  ].filter((code) => !halted.has(code) && !matched.has(code));
   const coverage = expectedCount > 0 ? matched.size / expectedCount : 1;
   const countIncomplete =
     expectedCount >= Math.max(1, Number(minExpected) || 0) &&
@@ -237,7 +233,12 @@ export function assessDailyCompleteness({
  * - بازار بسته/پیش از بازگشایی: رکورد رسمی روزانهٔ همان جلسه (صف از ثبت زندهٔ همان جلسه)،
  *   وگرنه آخرین ثبت زندهٔ همان جلسه با برچسب ناقص، وگرنه قدیمی‌ترین/کهنه‌ترین موجود با برچسب.
  */
-export function selectSessionDisplay({ isOpen = false, serverTradeDate = null, liveSession = null, dailySession = null } = {}) {
+export function selectSessionDisplay({
+  isOpen = false,
+  serverTradeDate = null,
+  liveSession = null,
+  dailySession = null,
+} = {}) {
   const target = Number(serverTradeDate) > 0 ? Number(serverTradeDate) : null;
 
   if (isOpen && hasStocks(liveSession) && (!target || Number(liveSession.tradeDate) === target)) {

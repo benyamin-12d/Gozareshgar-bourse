@@ -153,8 +153,8 @@ async function upsertDailyVolumes(entries, keepDays = 120) {
       const chunk = entries.slice(offset, offset + chunkSize);
       const placeholders = chunk.map(() => '(?, ?, ?, ?)').join(',');
       const params = [];
-      for (const [insCode, date, volume, close] of chunk) {
-        const closeValue = Number(close);
+      for (const [insCode, date, volume, rawClose] of chunk) {
+        const closeValue = Number(rawClose);
         params.push(
           String(insCode),
           Number(date),

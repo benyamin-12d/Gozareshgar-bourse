@@ -1,9 +1,5 @@
-import { API_CONFIG } from '../api.js';
-import {
-  RADAR_FILTERS,
-  RADAR_SORT_OPTIONS,
-  createRadarDraft,
-} from '../conditions/registry.js';
+import { API_CONFIG } from '../config.js';
+import { RADAR_FILTERS, RADAR_SORT_OPTIONS, createRadarDraft } from '../conditions/registry.js';
 import { formatNumber } from '../utils/format.js';
 import { esc, icon } from '../utils/html.js';
 import { getSectorOptions } from './dataHelpers.js';
@@ -170,7 +166,7 @@ function renderDiagnosticsModal(state) {
           <div><span>نشانی پایهٔ API</span><strong class="ltr num">${esc(API_CONFIG.BASE_URL)}</strong></div>
           <div><span>وضعیت شبکه</span><strong>${state.offline ? 'آفلاین' : 'آنلاین'}</strong></div>
           <div><span>ذخیره‌سازی محلی</span><strong>${esc(storageLabel(state.storage))}</strong></div>
-          <div><span>وضعیت نصب PWA</span><strong>${window.matchMedia?.('(display-mode: standalone)')?.matches ? 'حالت مستقل (نصب‌شده)' : 'مرورگر'}</strong></div>
+          <div><span>وضعیت نصب PWA</span><strong>${state.standalone ? 'حالت مستقل (نصب‌شده)' : 'مرورگر'}</strong></div>
         </div>
         <div class="diag-guide">
           <h3>${icon('info', 16)} اگر تست ناموفق بود</h3>
@@ -212,7 +208,10 @@ function renderFilterFieldInput(filter, field, value, state) {
       <label for="${esc(id)}">${esc(label)}</label>
       <select id="${esc(id)}" class="select-input">
         ${(field.options || [])
-          .map((option) => `<option value="${esc(option.value)}" ${option.value === current ? 'selected' : ''}>${esc(option.label_fa)}</option>`)
+          .map(
+            (option) =>
+              `<option value="${esc(option.value)}" ${option.value === current ? 'selected' : ''}>${esc(option.label_fa)}</option>`,
+          )
           .join('')}
       </select>
     </div>`;
@@ -229,7 +228,10 @@ function renderFilterFieldInput(filter, field, value, state) {
       <select id="${esc(id)}" class="select-input">
         <option value="">${esc(field.placeholder || 'انتخاب کنید…')}</option>
         ${options
-          .map((option) => `<option value="${esc(option.code)}" ${option.code === selected ? 'selected' : ''}>${esc(option.label)}</option>`)
+          .map(
+            (option) =>
+              `<option value="${esc(option.code)}" ${option.code === selected ? 'selected' : ''}>${esc(option.label)}</option>`,
+          )
           .join('')}
       </select>
     </div>`;

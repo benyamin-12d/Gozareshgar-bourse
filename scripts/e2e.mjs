@@ -5,7 +5,8 @@ import { join } from 'node:path';
 const url = process.env.APP_URL || 'http://localhost:4173/';
 const screenshotDir = join(process.cwd(), 'test-results');
 const userDataDir = join(screenshotDir, 'e2e-profile');
-const executablePath = process.env.CHROME_PATH || 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
+const executablePath =
+  process.env.CHROME_PATH || 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
 rmSync(userDataDir, { recursive: true, force: true });
 mkdirSync(screenshotDir, { recursive: true });
 
@@ -35,12 +36,21 @@ page.on('console', (message) => {
 
 async function waitIdle({ requireDerived = false, timeout = 90000 } = {}) {
   await page.waitForFunction(
-    ({ requireDerived }) => {
+    ({ requireDerived: needDerived }) => {
       const s = window.__bourseApp;
       if (!s?.ready || s.stocks.length === 0) return false;
-      const idle = !s.marketLoading && !s.jobs.market && !s.jobs.watchlist && !s.jobs.sectors && !s.jobs.volumes && !s.jobs.catalog && !s.volumeBuild.running && !s.sectorRefresh.running && !s.watchlistJob.running;
+      const idle =
+        !s.marketLoading &&
+        !s.jobs.market &&
+        !s.jobs.watchlist &&
+        !s.jobs.sectors &&
+        !s.jobs.volumes &&
+        !s.jobs.catalog &&
+        !s.volumeBuild.running &&
+        !s.sectorRefresh.running &&
+        !s.watchlistJob.running;
       if (!idle) return false;
-      if (requireDerived && (s.sectorCache.size < 30 || s.volumeMap.size < 100)) return false;
+      if (needDerived && (s.sectorCache.size < 30 || s.volumeMap.size < 100)) return false;
       return true;
     },
     { requireDerived },
@@ -50,11 +60,11 @@ async function waitIdle({ requireDerived = false, timeout = 90000 } = {}) {
 
 async function waitWatchlistIdle(insCode, timeout = 60000) {
   await page.waitForFunction(
-    (insCode) => {
+    (targetInsCode) => {
       const s = window.__bourseApp;
       if (!s || s.jobs.watchlist || s.watchlistJob?.running) return false;
-      const info = s.instrumentInfo.get(insCode);
-      const flow = s.flowCache.get(insCode);
+      const info = s.instrumentInfo.get(targetInsCode);
+      const flow = s.flowCache.get(targetInsCode);
       return Boolean(info && flow);
     },
     insCode,
@@ -73,7 +83,10 @@ async function assertNoOverflow(label, width = 390) {
     bodyWidth: document.body.scrollWidth,
     innerWidth: window.innerWidth,
   }));
-  assert(dims.scrollWidth <= width + 1 && dims.bodyWidth <= width + 1, `${label} horizontal overflow: ${JSON.stringify(dims)}`);
+  assert(
+    dims.scrollWidth <= width + 1 && dims.bodyWidth <= width + 1,
+    `${label} horizontal overflow: ${JSON.stringify(dims)}`,
+  );
 }
 
 async function openModal() {
@@ -132,11 +145,26 @@ try {
       catalogVersion: s.catalogMeta?.version || null,
     };
   });
-  assert(haltedCoverage.kavan && haltedCoverage.vafirouzeh && haltedCoverage.koori, `halted/base symbols missing: ${JSON.stringify(haltedCoverage)}`);
-  assert(haltedCoverage.koori.yVal === 309, `base market symbol yVal mismatch: ${JSON.stringify(haltedCoverage.koori)}`);
-  assert(haltedCoverage.catalogVersion >= 2, `catalog version not refreshed: ${JSON.stringify(haltedCoverage)}`);
-  assert(haltedCoverage.kavan.pe > 0 && haltedCoverage.vafirouzeh.pe > 0, `halted P/E missing: ${JSON.stringify(haltedCoverage)}`);
-  assert(haltedCoverage.koori.pe === null, `koori has no EPS and P/E must stay null: ${JSON.stringify(haltedCoverage.koori)}`);
+  assert(
+    haltedCoverage.kavan && haltedCoverage.vafirouzeh && haltedCoverage.koori,
+    `halted/base symbols missing: ${JSON.stringify(haltedCoverage)}`,
+  );
+  assert(
+    haltedCoverage.koori.yVal === 309,
+    `base market symbol yVal mismatch: ${JSON.stringify(haltedCoverage.koori)}`,
+  );
+  assert(
+    haltedCoverage.catalogVersion >= 2,
+    `catalog version not refreshed: ${JSON.stringify(haltedCoverage)}`,
+  );
+  assert(
+    haltedCoverage.kavan.pe > 0 && haltedCoverage.vafirouzeh.pe > 0,
+    `halted P/E missing: ${JSON.stringify(haltedCoverage)}`,
+  );
+  assert(
+    haltedCoverage.koori.pe === null,
+    `koori has no EPS and P/E must stay null: ${JSON.stringify(haltedCoverage.koori)}`,
+  );
   // نمادهای متوقف باید میانگین حجم ۲۰ روزه از تاریخچهٔ کاتالوگ داشته باشند؛ نماد کاوان ممکن است در روز معاملاتی فعال شده باشد.
   for (const item of [haltedCoverage.kavan, haltedCoverage.vafirouzeh, haltedCoverage.koori]) {
     if (item.halted) {
@@ -149,10 +177,17 @@ try {
   const swInfo = await page.evaluate(async () => {
     if (!('serviceWorker' in navigator)) return null;
     const reg = await navigator.serviceWorker.ready;
-    return { active: Boolean(reg.active), controller: Boolean(navigator.serviceWorker.controller), caches: await caches.keys() };
+    return {
+      active: Boolean(reg.active),
+      controller: Boolean(navigator.serviceWorker.controller),
+      caches: await caches.keys(),
+    };
   });
   assert(swInfo?.active, 'service worker not active');
-  assert(swInfo.caches.some((name) => name.startsWith('bourse-pwa-')), 'precache bucket missing');
+  assert(
+    swInfo.caches.some((name) => name.startsWith('bourse-pwa-')),
+    'precache bucket missing',
+  );
   pass('ثبت Service Worker و کش پوسته', JSON.stringify(swInfo));
 
   const corsStatus = await page.evaluate(async () => {
@@ -200,13 +235,24 @@ try {
     const s = window.__bourseApp;
     return {
       headers: [...document.querySelectorAll('.manage-table thead th')].map((el) => el.textContent.trim()),
-      cells: [...document.querySelectorAll('.manage-table tbody tr:first-child td')].map((el) => el.textContent.trim()),
+      cells: [...document.querySelectorAll('.manage-table tbody tr:first-child td')].map((el) =>
+        el.textContent.trim(),
+      ),
       row: s.watchlist[0],
     };
   });
-  assert(JSON.stringify(manage.headers) === JSON.stringify(['نماد', 'قیمت هدف خرید', 'قیمت هدف فروش', 'توضیحات', 'عملیات']), `manage headers mismatch: ${manage.headers}`);
+  assert(
+    JSON.stringify(manage.headers) ===
+      JSON.stringify(['نماد', 'قیمت هدف خرید', 'قیمت هدف فروش', 'توضیحات', 'عملیات']),
+    `manage headers mismatch: ${manage.headers}`,
+  );
   assert(manage.cells.length === 5, 'manage row must have exactly 5 cells');
-  assert(manage.row.symbol === 'فرآور' && manage.row.pe_cond_dir === 'expensive' && manage.row.pe_cond_pct === 1000, 'saved watchlist row mismatch');
+  assert(
+    manage.row.symbol === 'فرآور' &&
+      manage.row.pe_cond_dir === 'expensive' &&
+      manage.row.pe_cond_pct === 1000,
+    'saved watchlist row mismatch',
+  );
   pass('افزودن سهم و جدول مدیریت با ستون‌های دقیق', JSON.stringify(manage.headers));
 
   // ---------- Daily report ----------
@@ -216,7 +262,12 @@ try {
     const s = window.__bourseApp;
     return {
       counts: s.report.counts,
-      alerts: s.report.alerts.map((a) => ({ id: a.id, symbol: a.symbol, severity: a.severity, badge: a.badge })),
+      alerts: s.report.alerts.map((a) => ({
+        id: a.id,
+        symbol: a.symbol,
+        severity: a.severity,
+        badge: a.badge,
+      })),
       cards: document.querySelectorAll('.stock-card').length,
       tiles: document.querySelectorAll('.summary-grid .summary-tile').length,
       alertCards: document.querySelectorAll('.alert-card').length,
@@ -227,12 +278,21 @@ try {
   assert(daily.cards === 1 && daily.tiles === 7, 'daily summary/card count mismatch');
   assert(daily.counts.nearSale >= 1, 'near sale alert missing');
   assert(daily.counts.nearBuy >= 1, 'near buy alert missing');
-  assert(daily.alerts.some((a) => a.id === 'pe_sector_custom' && a.symbol === 'فرآور'), 'custom P/E alert missing');
-  assert(daily.text.includes('P/E صنعت') && daily.text.includes('سرانه حقیقی') && daily.text.includes('وضعیت صف'), 'daily card missing required fields');
+  assert(
+    daily.alerts.some((a) => a.id === 'pe_sector_custom' && a.symbol === 'فرآور'),
+    'custom P/E alert missing',
+  );
+  assert(
+    daily.text.includes('P/E صنعت') && daily.text.includes('سرانه حقیقی') && daily.text.includes('وضعیت صف'),
+    'daily card missing required fields',
+  );
   assert(daily.alertCards >= 2, 'alert cards missing');
   await assertNoOverflow('گزارش روزانه ۳۹۰', 390);
   await page.screenshot({ path: join(screenshotDir, 'e2e-daily.png'), fullPage: true });
-  pass('گزارش روزانه: خلاصه، هشدارها و کارت سهم', JSON.stringify({ counts: daily.counts, alerts: daily.alerts.map((a) => a.id) }));
+  pass(
+    'گزارش روزانه: خلاصه، هشدارها و کارت سهم',
+    JSON.stringify({ counts: daily.counts, alerts: daily.alerts.map((a) => a.id) }),
+  );
 
   const closingFallback = await page.evaluate(() => {
     const s = window.__bourseApp;
@@ -250,11 +310,17 @@ try {
     closingFallback.tradeDate &&
     Number(closingFallback.officialDate) !== Number(closingFallback.tradeDate)
   ) {
-    assert(closingFallback.closingInfo?.count >= 1, `closing-info fallback missing: ${JSON.stringify(closingFallback)}`);
+    assert(
+      closingFallback.closingInfo?.count >= 1,
+      `closing-info fallback missing: ${JSON.stringify(closingFallback)}`,
+    );
     assert(closingFallback.text.includes('اطلاعات پایانی تک‌نمادها'), 'closing-info notice missing');
     assert(closingFallback.text.includes('فایل رسمی پایان جلسه'), 'official-file notice missing');
   }
-  pass('fallback اطلاعات پایانی تک‌نمادها برای واچ‌لیست', JSON.stringify({ ...closingFallback, text: undefined }));
+  pass(
+    'fallback اطلاعات پایانی تک‌نمادها برای واچ‌لیست',
+    JSON.stringify({ ...closingFallback, text: undefined }),
+  );
 
   // ---------- Queue history backfill (Worker + SQLite) ----------
   const backfillButtonVisible = await page.evaluate(() => {
@@ -300,7 +366,10 @@ try {
     const row = s.watchlist.find((item) => item.symbol === 'فرآور');
     return s.queueCoverage.get(String(row.ins_code));
   });
-  pass('ساخت اختیاری تاریخچهٔ صف در Worker + ذخیره در SQLite', JSON.stringify({ progress: backfillProgress, saved: backfillSaved }));
+  pass(
+    'ساخت اختیاری تاریخچهٔ صف در Worker + ذخیره در SQLite',
+    JSON.stringify({ progress: backfillProgress, saved: backfillSaved }),
+  );
 
   // ---------- Persistence reload ----------
   await page.reload({ waitUntil: 'domcontentloaded' });
@@ -315,10 +384,22 @@ try {
       alerts: s.report?.alerts.map((a) => a.id) ?? [],
     };
   });
-  assert(persisted.watchlist.length === 1 && persisted.watchlist[0].symbol === 'فرآور', 'watchlist not persisted');
-  assert(persisted.watchlist[0].buy_price === buyTarget && persisted.watchlist[0].sale_price === saleTarget, 'targets not persisted');
-  assert(persisted.stocks > 500 && persisted.alerts.includes('pe_sector_custom'), 'cached data/report missing after reload');
-  pass('ماندگاری SQLite پس از بارگذاری مجدد', JSON.stringify({ storage: persisted.storage, watchlist: persisted.watchlist.length }));
+  assert(
+    persisted.watchlist.length === 1 && persisted.watchlist[0].symbol === 'فرآور',
+    'watchlist not persisted',
+  );
+  assert(
+    persisted.watchlist[0].buy_price === buyTarget && persisted.watchlist[0].sale_price === saleTarget,
+    'targets not persisted',
+  );
+  assert(
+    persisted.stocks > 500 && persisted.alerts.includes('pe_sector_custom'),
+    'cached data/report missing after reload',
+  );
+  pass(
+    'ماندگاری SQLite پس از بارگذاری مجدد',
+    JSON.stringify({ storage: persisted.storage, watchlist: persisted.watchlist.length }),
+  );
 
   // ---------- Conditions ----------
   await nav('conditions');
@@ -347,7 +428,10 @@ try {
   await page.fill('[data-setting="near_buy_threshold_pct"]', '5');
   await page.dispatchEvent('[data-setting="near_buy_threshold_pct"]', 'change');
   await page.waitForFunction(() => window.__bourseApp.settings.near_buy_threshold_pct === 5);
-  assert((await page.evaluate(() => window.__bourseApp.report.counts.nearBuy)) >= 1, 'nearBuy should still trigger at 5%');
+  assert(
+    (await page.evaluate(() => window.__bourseApp.report.counts.nearBuy)) >= 1,
+    'nearBuy should still trigger at 5%',
+  );
   await page.click('[data-action="toggle-rule"][data-rule-id="near_buy_above"]');
   await page.waitForFunction(() => window.__bourseApp.toggles.near_buy_above === false);
   await page.waitForFunction(() => window.__bourseApp.report.counts.nearBuy === 0);
@@ -357,7 +441,10 @@ try {
   await page.fill('[data-setting="near_sale_threshold_pct"]', '999');
   await page.dispatchEvent('[data-setting="near_sale_threshold_pct"]', 'change');
   await page.waitForFunction(() => window.__bourseApp.settings.near_sale_threshold_pct === 10);
-  assert((await page.inputValue('[data-setting="near_sale_threshold_pct"]')).includes('۱۰'), 'invalid setting input was not reverted');
+  assert(
+    (await page.inputValue('[data-setting="near_sale_threshold_pct"]')).includes('۱۰'),
+    'invalid setting input was not reverted',
+  );
   pass('رد مقدار نامعتبر آستانه');
 
   // Restore rule, keep threshold 5 to verify persistence after reload later.
@@ -372,7 +459,10 @@ try {
     const el = document.querySelector('.diag-result');
     return { className: el?.className, text: el?.innerText, result: window.__bourseApp.ui.diag.result };
   });
-  assert(diag.className?.includes('diag-success') && diag.result?.ok === true, `diagnostics failed: ${JSON.stringify(diag)}`);
+  assert(
+    diag.className?.includes('diag-success') && diag.result?.ok === true,
+    `diagnostics failed: ${JSON.stringify(diag)}`,
+  );
   await page.screenshot({ path: join(screenshotDir, 'e2e-diagnostics.png') });
   await closeModal();
   await page.screenshot({ path: join(screenshotDir, 'e2e-conditions.png'), fullPage: true });
@@ -383,7 +473,11 @@ try {
   await waitIdle();
   const afterSettingsReload = await page.evaluate(() => {
     const s = window.__bourseApp;
-    return { nearBuy: s.settings.near_buy_threshold_pct, nearSale: s.settings.near_sale_threshold_pct, toggles: s.toggles };
+    return {
+      nearBuy: s.settings.near_buy_threshold_pct,
+      nearSale: s.settings.near_sale_threshold_pct,
+      toggles: s.toggles,
+    };
   });
   assert(afterSettingsReload.nearBuy === 5 && afterSettingsReload.nearSale === 10, 'settings not persisted');
   assert(afterSettingsReload.toggles.near_buy_above === true, 'rule toggle not persisted');
@@ -398,8 +492,13 @@ try {
   await page.waitForSelector('.radar-card');
   const radarInitial = await page.evaluate(() => {
     const s = window.__bourseApp;
-    const domSymbols = [...document.querySelectorAll('.radar-card .symbol')].map((el) => el.textContent.trim());
-    const expected = s.radarBase.map((item) => item.symbol).sort((a, b) => a.localeCompare(b, 'fa')).slice(0, 40);
+    const domSymbols = [...document.querySelectorAll('.radar-card .symbol')].map((el) =>
+      el.textContent.trim(),
+    );
+    const expected = s.radarBase
+      .map((item) => item.symbol)
+      .sort((a, b) => a.localeCompare(b, 'fa'))
+      .slice(0, 40);
     return {
       filters: s.radarState.filters,
       sort: s.radarState.sort,
@@ -411,9 +510,15 @@ try {
       summary: document.querySelector('.radar-summary')?.innerText,
     };
   });
-  assert(radarInitial.filters === null && radarInitial.sort === null, 'radar must start with no filters/sort');
+  assert(
+    radarInitial.filters === null && radarInitial.sort === null,
+    'radar must start with no filters/sort',
+  );
   assert(radarInitial.base > 500 && radarInitial.cards === 40, 'radar default list mismatch');
-  assert(JSON.stringify(radarInitial.symbols) === JSON.stringify(radarInitial.expected), 'radar default order is not alphabetical');
+  assert(
+    JSON.stringify(radarInitial.symbols) === JSON.stringify(radarInitial.expected),
+    'radar default order is not alphabetical',
+  );
   assert(radarInitial.chips === 0, 'radar should show no active filter chips initially');
   pass('رادار: ورود بدون فیلتر و ترتیب پیش‌فرض الفبایی', `${radarInitial.base} سهم`);
 
@@ -438,7 +543,9 @@ try {
   await page.waitForSelector('#radar-filter-form', { state: 'detached' });
   const filteredInfo = await page.evaluate(() => {
     const s = window.__bourseApp;
-    const expectedCount = s.radarBase.filter((stock) => Number.isFinite(stock.peGap) && stock.peGap <= -20 + 1e-9).length;
+    const expectedCount = s.radarBase.filter(
+      (stock) => Number.isFinite(stock.peGap) && stock.peGap <= -20 + 1e-9,
+    ).length;
     return {
       filters: s.radarState.filters,
       sort: s.radarState.sort,
@@ -448,11 +555,27 @@ try {
       cardsText: document.querySelector('.radar-card')?.innerText ?? '',
     };
   });
-  assert(filteredInfo.filters?.pe_gap?.enabled === true && filteredInfo.sort?.field === 'peGap', 'radar filter not applied');
-  assert(filteredInfo.expectedCount > 0 && filteredInfo.expectedCount < radarInitial.base, 'unexpected filtered count');
+  assert(
+    filteredInfo.filters?.pe_gap?.enabled === true && filteredInfo.sort?.field === 'peGap',
+    'radar filter not applied',
+  );
+  assert(
+    filteredInfo.expectedCount > 0 && filteredInfo.expectedCount < radarInitial.base,
+    'unexpected filtered count',
+  );
   assert(filteredInfo.chips.length >= 2, 'active filter chips missing');
-  assert(filteredInfo.cardsText.includes('P/E سهم') && filteredInfo.cardsText.includes('P/E صنعت') && filteredInfo.cardsText.includes('اختلاف P/E'), 'radar card missing P/E columns');
-  assert(filteredInfo.cardsText.includes('میانگین') && filteredInfo.cardsText.includes('جهش حجم') && filteredInfo.cardsText.includes('ارزش معاملات'), 'radar card missing volume/value columns');
+  assert(
+    filteredInfo.cardsText.includes('P/E سهم') &&
+      filteredInfo.cardsText.includes('P/E صنعت') &&
+      filteredInfo.cardsText.includes('اختلاف P/E'),
+    'radar card missing P/E columns',
+  );
+  assert(
+    filteredInfo.cardsText.includes('میانگین') &&
+      filteredInfo.cardsText.includes('جهش حجم') &&
+      filteredInfo.cardsText.includes('ارزش معاملات'),
+    'radar card missing volume/value columns',
+  );
   await page.screenshot({ path: join(screenshotDir, 'e2e-radar-filtered.png'), fullPage: true });
   pass('اعمال فیلتر P/E و مرتب‌سازی رادار', `نتایج: ${filteredInfo.expectedCount}`);
 
@@ -463,7 +586,14 @@ try {
   await page.waitForFunction(
     (before) => {
       const s = window.__bourseApp;
-      return s.snapshotFetchedAt && s.snapshotFetchedAt !== before && !s.marketLoading && !s.jobs.market && !s.jobs.watchlist && !s.watchlistJob.running;
+      return (
+        s.snapshotFetchedAt &&
+        s.snapshotFetchedAt !== before &&
+        !s.marketLoading &&
+        !s.jobs.market &&
+        !s.jobs.watchlist &&
+        !s.watchlistJob.running
+      );
     },
     beforeRefresh,
     { timeout: 60000, polling: 250 },
@@ -476,12 +606,20 @@ try {
       chips: [...document.querySelectorAll('.filter-chip')].map((el) => el.textContent.trim()),
     };
   });
-  assert(afterRefresh.filters?.pe_gap?.enabled === true && afterRefresh.sort?.field === 'peGap', 'filters were lost on refresh');
-  assert(JSON.stringify(afterRefresh.chips) === JSON.stringify(chipsBefore), 'filter chips changed after refresh');
+  assert(
+    afterRefresh.filters?.pe_gap?.enabled === true && afterRefresh.sort?.field === 'peGap',
+    'filters were lost on refresh',
+  );
+  assert(
+    JSON.stringify(afterRefresh.chips) === JSON.stringify(chipsBefore),
+    'filter chips changed after refresh',
+  );
   pass('حفظ فیلتر و مرتب‌سازی پس از به‌روزرسانی داده');
 
   await page.click('.active-filters [data-action="reset-radar-filters"]');
-  await page.waitForFunction(() => window.__bourseApp.radarState.filters === null && window.__bourseApp.radarState.sort === null);
+  await page.waitForFunction(
+    () => window.__bourseApp.radarState.filters === null && window.__bourseApp.radarState.sort === null,
+  );
   assert((await page.locator('.filter-chip').count()) === 0, 'filter chips should be cleared');
   assert((await page.locator('.radar-card').count()) === 40, 'radar should return to default 40 cards');
   pass('پاک کردن فیلترهای رادار');
@@ -489,8 +627,14 @@ try {
   // ---------- Management exact table + duplicate + delete ----------
   await nav('manage');
   await page.waitForSelector('.manage-table');
-  const tableHeaders = await page.$$eval('.manage-table thead th', (els) => els.map((el) => el.textContent.trim()));
-  assert(JSON.stringify(tableHeaders) === JSON.stringify(['نماد', 'قیمت هدف خرید', 'قیمت هدف فروش', 'توضیحات', 'عملیات']), 'management headers changed');
+  const tableHeaders = await page.$$eval('.manage-table thead th', (els) =>
+    els.map((el) => el.textContent.trim()),
+  );
+  assert(
+    JSON.stringify(tableHeaders) ===
+      JSON.stringify(['نماد', 'قیمت هدف خرید', 'قیمت هدف فروش', 'توضیحات', 'عملیات']),
+    'management headers changed',
+  );
   await page.click('.page-heading [data-action="add-stock"]');
   await openModal();
   await page.fill('#stock-symbol', 'فرآور');
@@ -563,17 +707,26 @@ try {
       sourcePill: document.querySelector('.source-pill')?.innerText ?? '',
     };
   });
-  assert(offline.ready && offline.offline && offline.stocks > 500 && offline.watchlist === 1, `offline boot failed: ${JSON.stringify(offline)}`);
+  assert(
+    offline.ready && offline.offline && offline.stocks > 500 && offline.watchlist === 1,
+    `offline boot failed: ${JSON.stringify(offline)}`,
+  );
   assert(offline.hasOfflineNotice && offline.hasStockCard, 'offline UI missing notice/card');
   await page.screenshot({ path: join(screenshotDir, 'e2e-offline.png') });
   await nav('manage');
-  assert((await page.locator('.manage-table tbody tr').count()) === 1, 'management table should work offline');
+  assert(
+    (await page.locator('.manage-table tbody tr').count()) === 1,
+    'management table should work offline',
+  );
   await nav('conditions');
   await page.selectOption('[data-setting="price_basis"]', 'close');
   await page.waitForFunction(() => window.__bourseApp.settings.price_basis === 'close');
   await page.selectOption('[data-setting="price_basis"]', 'last');
   await page.waitForFunction(() => window.__bourseApp.settings.price_basis === 'last');
-  pass('اجرای آفلاین PWA با کش SQLite و امکان ویرایش', JSON.stringify({ source: offline.sourcePill, storage: offline.storage }));
+  pass(
+    'اجرای آفلاین PWA با کش SQLite و امکان ویرایش',
+    JSON.stringify({ source: offline.sourcePill, storage: offline.storage }),
+  );
   await context.setOffline(false);
   await page.waitForTimeout(400);
 
@@ -587,22 +740,25 @@ try {
     await page.screenshot({ path: join(screenshotDir, 'e2e-failure.png'), fullPage: true });
     console.error('URL:', page.url());
     console.error('Errors:', pageErrors, consoleErrors.slice(0, 10));
-    console.error('State:', await page.evaluate(() => {
-      const s = window.__bourseApp;
-      return s
-        ? {
-            ready: s.ready,
-            view: s.view,
-            watchlist: s.watchlist.length,
-            stocks: s.stocks.length,
-            jobs: Object.fromEntries(Object.entries(s.jobs).map(([k, v]) => [k, Boolean(v)])),
-            modal: s.ui.modal?.type,
-            sheet: s.ui.sheet,
-            marketError: s.marketError,
-            derivedErrors: s.derivedErrors,
-          }
-        : 'no state';
-    }));
+    console.error(
+      'State:',
+      await page.evaluate(() => {
+        const s = window.__bourseApp;
+        return s
+          ? {
+              ready: s.ready,
+              view: s.view,
+              watchlist: s.watchlist.length,
+              stocks: s.stocks.length,
+              jobs: Object.fromEntries(Object.entries(s.jobs).map(([k, v]) => [k, Boolean(v)])),
+              modal: s.ui.modal?.type,
+              sheet: s.ui.sheet,
+              marketError: s.marketError,
+              derivedErrors: s.derivedErrors,
+            }
+          : 'no state';
+      }),
+    );
   } catch {
     // ignore
   }

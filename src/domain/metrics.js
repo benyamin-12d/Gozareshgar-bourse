@@ -185,7 +185,8 @@ export function summarizeFlow(records, days, dominancePct = DEFAULT_FLOW_DOMINAN
   }
 
   const parsedThreshold = Number(dominancePct);
-  const threshold = Number.isFinite(parsedThreshold) && parsedThreshold >= 0 ? parsedThreshold : DEFAULT_FLOW_DOMINANCE_PCT;
+  const threshold =
+    Number.isFinite(parsedThreshold) && parsedThreshold >= 0 ? parsedThreshold : DEFAULT_FLOW_DOMINANCE_PCT;
   const smaller = Math.min(buyerSum, sellerSum);
   const larger = Math.max(buyerSum, sellerSum);
   let dominancePctValue = 0;
