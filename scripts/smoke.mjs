@@ -24,12 +24,12 @@ page.on('requestfailed', (request) => {
 
 await page.goto(url, { waitUntil: 'domcontentloaded' });
 await page
-  .waitForFunction(() => window.__bourseApp?.ready === true, null, { timeout: 30000 })
+  .waitForFunction(() => window.__bourseTest?.state?.ready === true, null, { timeout: 30000 })
   .catch(() => {});
 await page.waitForTimeout(Number(process.env.WAIT_MS || 9000));
 
 const summary = await page.evaluate(() => {
-  const state = window.__bourseApp;
+  const state = window.__bourseTest?.state;
   if (!state) return { missing: true, body: document.body.innerText.slice(0, 500) };
   const nav = [...document.querySelectorAll('[data-nav]')].map((el) => el.textContent.trim());
   return {

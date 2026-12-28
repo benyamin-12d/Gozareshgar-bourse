@@ -1,8 +1,10 @@
-import SQLiteESMFactory from 'wa-sqlite/dist/wa-sqlite-async.mjs';
+﻿import SQLiteESMFactory from 'wa-sqlite/dist/wa-sqlite-async.mjs';
 import * as SQLite from 'wa-sqlite';
 import { AccessHandlePoolVFS } from 'wa-sqlite/src/examples/AccessHandlePoolVFS.js';
 import { IDBBatchAtomicVFS } from 'wa-sqlite/src/examples/IDBBatchAtomicVFS.js';
 import { MIGRATIONS } from './migrations.js';
+import { runMigrations } from './migrate.js';
+import { buildUpsertDailyVolumesStatements } from './sql.js';
 
 let sqlite3 = null;
 let db = null;
@@ -50,25 +52,8 @@ async function exec(sql) {
 }
 
 async function migrate() {
-  const versionRows = await query('PRAGMA user_version');
-  let currentVersion = Number(versionRows[0]?.user_version ?? 0);
-  for (const migration of MIGRATIONS) {
-    if (migration.version <= currentVersion) continue;
-    await exec('BEGIN IMMEDIATE');
-    try {
-      await exec(migration.sql);
-      await exec(`PRAGMA user_version = ${Number(migration.version)}`);
-      await exec('COMMIT');
-      currentVersion = migration.version;
-    } catch (error) {
-      try {
-        await exec('ROLLBACK');
-      } catch {
-        // ignore rollback errors
-      }
-      throw error;
-    }
-  }
+  const dbApi = { query, run, exec };
+  return runMigrations(dbApi, MIGRATIONS);
 }
 
 async function init(wasmUrl, options = {}) {
@@ -144,37 +129,13 @@ async function batch(statements) {
 }
 
 async function upsertDailyVolumes(entries, keepDays = 120) {
-  if (!Array.isArray(entries)) throw new Error('ورودی نامعتبر برای حجم‌های روزانه');
   if (!db) throw new Error('پایگاه داده آماده نیست');
+  const statements = buildUpsertDailyVolumesStatements(entries, keepDays);
   await exec('BEGIN IMMEDIATE');
   try {
-    const chunkSize = 400;
-    for (let offset = 0; offset < entries.length; offset += chunkSize) {
-      const chunk = entries.slice(offset, offset + chunkSize);
-      const placeholders = chunk.map(() => '(?, ?, ?, ?)').join(',');
-      const params = [];
-      for (const [insCode, date, volume, rawClose] of chunk) {
-        const closeValue = Number(rawClose);
-        params.push(
-          String(insCode),
-          Number(date),
-          Number(volume),
-          Number.isFinite(closeValue) && closeValue > 0 ? closeValue : null,
-        );
-      }
-      await run(
-        `INSERT INTO daily_volume(ins_code, date, volume, close) VALUES ${placeholders}
-         ON CONFLICT(ins_code, date) DO UPDATE SET volume = excluded.volume, close = excluded.close`,
-        params,
-      );
+    for (const statement of statements) {
+      await run(statement.sql, statement.params);
     }
-    const keep = Math.max(1, Math.floor(Number(keepDays) || 0) || 120);
-    await run(
-      `DELETE FROM daily_volume WHERE date NOT IN (
-         SELECT DISTINCT date FROM daily_volume ORDER BY date DESC LIMIT ?
-       )`,
-      [keep],
-    );
     await exec('COMMIT');
   } catch (error) {
     try {

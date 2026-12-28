@@ -1802,10 +1802,10 @@ async function startQueueBackfill(insCode) {
     worker.postMessage({
       type: 'backfill',
       jobId,
-      items: missing.map((date) => ({
-        date,
-        ...queueBackfillUrls(stock.insCode, date),
-      })),
+      items: missing.map((date) => {
+        const urls = queueBackfillUrls(stock.insCode, date);
+        return { date, thresholdUrl: urls.threshold, historyUrl: urls.history };
+      }),
     });
   } catch (error) {
     state.queueBackfill = null;

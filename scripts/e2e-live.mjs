@@ -37,7 +37,7 @@ page.on('console', (message) => {
 async function waitIdle({ requireDerived = false, timeout = 90000 } = {}) {
   await page.waitForFunction(
     ({ requireDerived: needDerived }) => {
-      const s = window.__bourseApp;
+      const s = window.__bourseTest?.state;
       if (!s?.ready || s.stocks.length === 0) return false;
       const idle =
         !s.marketLoading &&
@@ -61,7 +61,7 @@ async function waitIdle({ requireDerived = false, timeout = 90000 } = {}) {
 async function waitWatchlistIdle(insCode, timeout = 60000) {
   await page.waitForFunction(
     (targetInsCode) => {
-      const s = window.__bourseApp;
+      const s = window.__bourseTest?.state;
       if (!s || s.jobs.watchlist || s.watchlistJob?.running) return false;
       const info = s.instrumentInfo.get(targetInsCode);
       const flow = s.flowCache.get(targetInsCode);
@@ -102,7 +102,7 @@ try {
   await page.goto(url, { waitUntil: 'domcontentloaded' });
   await waitIdle({ requireDerived: true });
   const boot = await page.evaluate(() => {
-    const s = window.__bourseApp;
+    const s = window.__bourseTest?.state;
     return {
       storage: s.storage,
       sqliteVersion: s.sqliteVersion,
@@ -119,7 +119,7 @@ try {
   pass('بوت برنامه و SQLite WASM', JSON.stringify(boot));
 
   const haltedCoverage = await page.evaluate(() => {
-    const s = window.__bourseApp;
+    const s = window.__bourseTest?.state;
     const pick = (insID) => {
       const stock = s.radarBase.find((item) => item.insID === insID);
       return stock
@@ -208,7 +208,7 @@ try {
   assert((await page.inputValue('#stock-symbol')) === 'فرآور', 'symbol pick failed');
 
   const stockInfo = await page.evaluate(() => {
-    const s = window.__bourseApp;
+    const s = window.__bourseTest?.state;
     const stock = s.stocksBySymbol.get('فرآور');
     return {
       insCode: stock.insCode,
@@ -228,11 +228,11 @@ try {
   await page.screenshot({ path: join(screenshotDir, 'e2e-add-form.png') });
   await page.click('#stock-form button[type="submit"]');
   await page.waitForSelector('#modal-root .modal', { state: 'detached' });
-  await page.waitForFunction(() => window.__bourseApp.watchlist.length === 1);
+  await page.waitForFunction(() => window.__bourseTest?.state.watchlist.length === 1);
   await waitWatchlistIdle(stockInfo.insCode);
 
   const manage = await page.evaluate(() => {
-    const s = window.__bourseApp;
+    const s = window.__bourseTest?.state;
     return {
       headers: [...document.querySelectorAll('.manage-table thead th')].map((el) => el.textContent.trim()),
       cells: [...document.querySelectorAll('.manage-table tbody tr:first-child td')].map((el) =>
@@ -259,7 +259,7 @@ try {
   await nav('daily');
   await page.waitForSelector('.stock-card');
   const daily = await page.evaluate(() => {
-    const s = window.__bourseApp;
+    const s = window.__bourseTest?.state;
     return {
       counts: s.report.counts,
       alerts: s.report.alerts.map((a) => ({
@@ -295,7 +295,7 @@ try {
   );
 
   const closingFallback = await page.evaluate(() => {
-    const s = window.__bourseApp;
+    const s = window.__bourseTest?.state;
     return {
       liveOpen: Boolean(s.liveOpen),
       officialDate: s.dailySession?.tradeDate ?? null,
@@ -332,14 +332,14 @@ try {
   assert(backfillButtonVisible, 'queue backfill button not visible');
   await page.waitForFunction(
     () => {
-      const s = window.__bourseApp;
+      const s = window.__bourseTest?.state;
       return s.queueBackfill?.running && s.queueBackfill.done >= 2;
     },
     null,
     { timeout: 60000, polling: 200 },
   );
   const backfillProgress = await page.evaluate(() => {
-    const s = window.__bourseApp;
+    const s = window.__bourseTest?.state;
     return {
       done: s.queueBackfill?.done,
       total: s.queueBackfill?.total,
@@ -350,10 +350,10 @@ try {
   assert(backfillProgress.total >= 10, `backfill total days mismatch: ${JSON.stringify(backfillProgress)}`);
   assert(backfillProgress.controlText.includes('در حال ساخت تاریخچهٔ صف'), 'backfill progress text missing');
   await page.evaluate(() => document.querySelector('[data-action="cancel-queue-backfill"]')?.click());
-  await page.waitForFunction(() => !window.__bourseApp.queueBackfill, null, { timeout: 15000 });
+  await page.waitForFunction(() => !window.__bourseTest?.state.queueBackfill, null, { timeout: 15000 });
   await page.waitForFunction(
     () => {
-      const s = window.__bourseApp;
+      const s = window.__bourseTest?.state;
       const row = s.watchlist.find((item) => item.symbol === 'فرآور');
       const cov = row ? s.queueCoverage.get(String(row.ins_code)) : null;
       return Boolean(cov && cov.cached >= 1);
@@ -362,7 +362,7 @@ try {
     { timeout: 15000 },
   );
   const backfillSaved = await page.evaluate(() => {
-    const s = window.__bourseApp;
+    const s = window.__bourseTest?.state;
     const row = s.watchlist.find((item) => item.symbol === 'فرآور');
     return s.queueCoverage.get(String(row.ins_code));
   });
@@ -375,7 +375,7 @@ try {
   await page.reload({ waitUntil: 'domcontentloaded' });
   await waitIdle();
   const persisted = await page.evaluate(() => {
-    const s = window.__bourseApp;
+    const s = window.__bourseTest?.state;
     return {
       watchlist: s.watchlist,
       counts: s.report?.counts,
@@ -405,7 +405,7 @@ try {
   await nav('conditions');
   await page.waitForSelector('.settings-list');
   const conditions = await page.evaluate(() => {
-    const s = window.__bourseApp;
+    const s = window.__bourseTest?.state;
     const text = document.querySelector('#view-root').innerText;
     return {
       settingsCount: document.querySelectorAll('[data-setting]').length,
@@ -427,20 +427,20 @@ try {
   // Change buy threshold to 5 and disable the near-buy-above rule.
   await page.fill('[data-setting="near_buy_threshold_pct"]', '5');
   await page.dispatchEvent('[data-setting="near_buy_threshold_pct"]', 'change');
-  await page.waitForFunction(() => window.__bourseApp.settings.near_buy_threshold_pct === 5);
+  await page.waitForFunction(() => window.__bourseTest?.state.settings.near_buy_threshold_pct === 5);
   assert(
-    (await page.evaluate(() => window.__bourseApp.report.counts.nearBuy)) >= 1,
+    (await page.evaluate(() => window.__bourseTest?.state.report.counts.nearBuy)) >= 1,
     'nearBuy should still trigger at 5%',
   );
   await page.click('[data-action="toggle-rule"][data-rule-id="near_buy_above"]');
-  await page.waitForFunction(() => window.__bourseApp.toggles.near_buy_above === false);
-  await page.waitForFunction(() => window.__bourseApp.report.counts.nearBuy === 0);
+  await page.waitForFunction(() => window.__bourseTest?.state.toggles.near_buy_above === false);
+  await page.waitForFunction(() => window.__bourseTest?.state.report.counts.nearBuy === 0);
   pass('تغییر آستانهٔ خرید و غیرفعال‌کردن قاعده بلافاصله اعمال شد');
 
   // Invalid input is rejected and reverted.
   await page.fill('[data-setting="near_sale_threshold_pct"]', '999');
   await page.dispatchEvent('[data-setting="near_sale_threshold_pct"]', 'change');
-  await page.waitForFunction(() => window.__bourseApp.settings.near_sale_threshold_pct === 10);
+  await page.waitForFunction(() => window.__bourseTest?.state.settings.near_sale_threshold_pct === 10);
   assert(
     (await page.inputValue('[data-setting="near_sale_threshold_pct"]')).includes('۱۰'),
     'invalid setting input was not reverted',
@@ -449,15 +449,21 @@ try {
 
   // Restore rule, keep threshold 5 to verify persistence after reload later.
   await page.click('[data-action="toggle-rule"][data-rule-id="near_buy_above"]');
-  await page.waitForFunction(() => window.__bourseApp.toggles.near_buy_above === true);
+  await page.waitForFunction(() => window.__bourseTest?.state.toggles.near_buy_above === true);
 
   // Diagnostics modal
   await page.click('.diagnostic-card [data-action="open-diagnostics"]');
   await openModal();
-  await page.waitForFunction(() => window.__bourseApp.ui.diag?.status === 'done', null, { timeout: 30000 });
+  await page.waitForFunction(() => window.__bourseTest?.state.ui.diag?.status === 'done', null, {
+    timeout: 30000,
+  });
   const diag = await page.evaluate(() => {
     const el = document.querySelector('.diag-result');
-    return { className: el?.className, text: el?.innerText, result: window.__bourseApp.ui.diag.result };
+    return {
+      className: el?.className,
+      text: el?.innerText,
+      result: window.__bourseTest?.state.ui.diag.result,
+    };
   });
   assert(
     diag.className?.includes('diag-success') && diag.result?.ok === true,
@@ -472,7 +478,7 @@ try {
   await page.reload({ waitUntil: 'domcontentloaded' });
   await waitIdle();
   const afterSettingsReload = await page.evaluate(() => {
-    const s = window.__bourseApp;
+    const s = window.__bourseTest?.state;
     return {
       nearBuy: s.settings.near_buy_threshold_pct,
       nearSale: s.settings.near_sale_threshold_pct,
@@ -485,13 +491,13 @@ try {
   await nav('conditions');
   await page.fill('[data-setting="near_buy_threshold_pct"]', '10');
   await page.dispatchEvent('[data-setting="near_buy_threshold_pct"]', 'change');
-  await page.waitForFunction(() => window.__bourseApp.settings.near_buy_threshold_pct === 10);
+  await page.waitForFunction(() => window.__bourseTest?.state.settings.near_buy_threshold_pct === 10);
 
   // ---------- Radar ----------
   await nav('radar');
   await page.waitForSelector('.radar-card');
   const radarInitial = await page.evaluate(() => {
-    const s = window.__bourseApp;
+    const s = window.__bourseTest?.state;
     const domSymbols = [...document.querySelectorAll('.radar-card .symbol')].map((el) =>
       el.textContent.trim(),
     );
@@ -542,7 +548,7 @@ try {
   await page.click('#radar-filter-form button[type="submit"]');
   await page.waitForSelector('#radar-filter-form', { state: 'detached' });
   const filteredInfo = await page.evaluate(() => {
-    const s = window.__bourseApp;
+    const s = window.__bourseTest?.state;
     const expectedCount = s.radarBase.filter(
       (stock) => Number.isFinite(stock.peGap) && stock.peGap <= -20 + 1e-9,
     ).length;
@@ -580,12 +586,12 @@ try {
   pass('اعمال فیلتر P/E و مرتب‌سازی رادار', `نتایج: ${filteredInfo.expectedCount}`);
 
   // Manual refresh must preserve applied filters/sort
-  const beforeRefresh = await page.evaluate(() => window.__bourseApp.snapshotFetchedAt);
+  const beforeRefresh = await page.evaluate(() => window.__bourseTest?.state.snapshotFetchedAt);
   const chipsBefore = filteredInfo.chips;
   await page.click('#app-header [data-action="refresh-market"]');
   await page.waitForFunction(
     (before) => {
-      const s = window.__bourseApp;
+      const s = window.__bourseTest?.state;
       return (
         s.snapshotFetchedAt &&
         s.snapshotFetchedAt !== before &&
@@ -599,7 +605,7 @@ try {
     { timeout: 60000, polling: 250 },
   );
   const afterRefresh = await page.evaluate(() => {
-    const s = window.__bourseApp;
+    const s = window.__bourseTest?.state;
     return {
       filters: s.radarState.filters,
       sort: s.radarState.sort,
@@ -618,7 +624,9 @@ try {
 
   await page.click('.active-filters [data-action="reset-radar-filters"]');
   await page.waitForFunction(
-    () => window.__bourseApp.radarState.filters === null && window.__bourseApp.radarState.sort === null,
+    () =>
+      window.__bourseTest?.state.radarState.filters === null &&
+      window.__bourseTest?.state.radarState.sort === null,
   );
   assert((await page.locator('.filter-chip').count()) === 0, 'filter chips should be cleared');
   assert((await page.locator('.radar-card').count()) === 40, 'radar should return to default 40 cards');
@@ -650,7 +658,7 @@ try {
   await openModal();
   await page.click('#modal-root [data-action="confirm-delete"]');
   await page.waitForSelector('#modal-root .modal', { state: 'detached' });
-  await page.waitForFunction(() => window.__bourseApp.watchlist.length === 0);
+  await page.waitForFunction(() => window.__bourseTest?.state.watchlist.length === 0);
   assert((await page.locator('.manage-table').count()) === 0, 'empty state should replace table');
   pass('حذف سهم با تأیید');
 
@@ -663,7 +671,7 @@ try {
   await page.fill('#stock-buy', String(buyTarget));
   await page.click('#stock-form button[type="submit"]');
   await page.waitForSelector('#modal-root .modal', { state: 'detached' });
-  await page.waitForFunction(() => window.__bourseApp.watchlist.length === 1);
+  await page.waitForFunction(() => window.__bourseTest?.state.watchlist.length === 1);
   await waitWatchlistIdle(stockInfo.insCode);
   pass('افزودن مجدد سهم برای تست آفلاین');
 
@@ -694,7 +702,7 @@ try {
   await page.reload({ waitUntil: 'domcontentloaded' });
   await waitIdle({ timeout: 30000 });
   const offline = await page.evaluate(() => {
-    const s = window.__bourseApp;
+    const s = window.__bourseTest?.state;
     const text = document.querySelector('#view-root')?.innerText ?? '';
     return {
       ready: s.ready,
@@ -720,9 +728,9 @@ try {
   );
   await nav('conditions');
   await page.selectOption('[data-setting="price_basis"]', 'close');
-  await page.waitForFunction(() => window.__bourseApp.settings.price_basis === 'close');
+  await page.waitForFunction(() => window.__bourseTest?.state.settings.price_basis === 'close');
   await page.selectOption('[data-setting="price_basis"]', 'last');
-  await page.waitForFunction(() => window.__bourseApp.settings.price_basis === 'last');
+  await page.waitForFunction(() => window.__bourseTest?.state.settings.price_basis === 'last');
   pass(
     'اجرای آفلاین PWA با کش SQLite و امکان ویرایش',
     JSON.stringify({ source: offline.sourcePill, storage: offline.storage }),
@@ -743,7 +751,7 @@ try {
     console.error(
       'State:',
       await page.evaluate(() => {
-        const s = window.__bourseApp;
+        const s = window.__bourseTest?.state;
         return s
           ? {
               ready: s.ready,
