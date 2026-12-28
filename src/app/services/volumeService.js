@@ -47,7 +47,7 @@ export function createVolumeService(deps) {
         const pending = state.pendingVolumeMinDays || 0;
         state.pendingVolumeMinDays = 0;
         if (pending > 0 && pending > (Number(state.volumeMeta?.builtDays) || 0) && isOnline()) {
-          kickVolumeJob({ force: false, minDays: pending });
+          void kickVolumeJob({ force: false, minDays: pending });
         }
       });
     state.jobs.volumes = job;

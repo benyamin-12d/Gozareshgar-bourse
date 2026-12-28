@@ -16,10 +16,14 @@ import { createViewService } from './view.js';
  * سیم‌کشی سرویس‌ها با ارجاع‌های تنبل (late-bound) تا چرخه‌های بین سرویس‌ها امن باشد.
  * تست‌ها می‌توانند store/api/workerFactory جعلی تزریق کنند.
  */
-export function createAppServices({ store, api = defaultApi, createWorker, isOnline } = {}) {
+/**
+ * @param {{store: any, api?: any, createWorker?: () => any, isOnline?: () => boolean}} options
+ */
+export function createAppServices({ store, api = defaultApi, createWorker, isOnline }) {
   const state = store.getState();
   const core = createCore({ state, isOnline });
   const recompute = createRecompute({ state, core });
+  /** @type {Record<string, any>} */
   const svc = {};
 
   const catalog = createCatalogService({

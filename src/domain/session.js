@@ -179,6 +179,9 @@ export const DAILY_COMPLETENESS_MIN_EXPECTED = 30;
  *   با جلسهٔ کامل قبلی، حداقل ۷۵٪ اندازهٔ آن جلسه.
  * فایل‌های خیلی کوچک (تست/دادهٔ محدود) فقط با قاعدهٔ واچ‌لیست سنجیده می‌شوند.
  */
+/**
+ * @param {{stocks?: any[], baseStocks?: any[], haltedCodes?: Iterable<string>, watchlistCodes?: string[], previousCompleteCount?: number, catalogActiveCount?: number, minExpected?: number}} [input]
+ */
 export function assessDailyCompleteness({
   stocks = [],
   baseStocks = [],

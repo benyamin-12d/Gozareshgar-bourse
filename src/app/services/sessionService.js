@@ -384,7 +384,7 @@ export function createSessionService(deps) {
         const assessment = assessDailyCompleteness({
           stocks,
           baseStocks: metaBase,
-          haltedCodes,
+          haltedCodes: [...haltedCodes],
           watchlistCodes,
           previousCompleteCount,
           catalogActiveCount,

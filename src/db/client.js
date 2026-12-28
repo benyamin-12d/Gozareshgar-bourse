@@ -11,7 +11,9 @@ export class DbClient {
       if (ok) {
         entry.resolve(result);
       } else {
-        const dbError = new Error(error?.message || 'خطای پایگاه داده');
+        const dbError = /** @type {Error & {code?: string|null}} */ (
+          new Error(error?.message || 'خطای پایگاه داده')
+        );
         dbError.code = error?.code ?? null;
         dbError.stack = error?.stack || dbError.stack;
         entry.reject(dbError);

@@ -136,6 +136,10 @@ export function createApiClient({
     return wait > 0 ? sleep(wait) : Promise.resolve();
   }
 
+  /**
+   * @param {string} url
+   * @param {{timeoutMs?: number}} [options]
+   */
   async function rawFetch(url, { timeoutMs = config.TIMEOUT_MS } = {}) {
     const controller = new AbortController();
     const timeoutId = setTimeoutImpl(() => controller.abort(), timeoutMs);

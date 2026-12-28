@@ -16,7 +16,7 @@ export function createRenderScheduler({
   isOverlayOpen = () => false,
   isEnabled = () => true,
   render,
-} = {}) {
+}) {
   let frameId = null;
   let pending = false;
 

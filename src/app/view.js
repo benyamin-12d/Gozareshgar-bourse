@@ -153,10 +153,10 @@ export function createViewService(deps) {
     renderCurrentView();
     window.scrollTo({ top: 0, behavior: 'auto' });
     if (view === 'daily' || view === 'radar') {
-      if (view === 'daily') kickWatchlistJob({ force: false });
+      if (view === 'daily') void kickWatchlistJob({ force: false });
       if (view === 'radar') {
-        kickSectorJob({ force: false });
-        kickVolumeJob({ force: false });
+        void kickSectorJob({ force: false });
+        void kickVolumeJob({ force: false });
       }
       maybeAutoRefresh();
     }
@@ -175,7 +175,7 @@ export function createViewService(deps) {
     if (!state.liveOpen) return false;
     const interval = Math.max(15, Number(state.settings.refresh_seconds) || 60) * 1000;
     if (Date.now() - state.lastMarketAttemptAt < interval) return false;
-    refreshMarket({ manual: false, reason: 'auto' });
+    void refreshMarket({ manual: false, reason: 'auto' });
     return true;
   }
 
@@ -191,7 +191,7 @@ export function createViewService(deps) {
         if (!hasOpenOverlay()) renderHeader();
         state.lastHeaderPaint = Date.now();
       }
-      checkMarketStatusLight();
+      void checkMarketStatusLight();
       maybeRetryOfficialDaily();
       maybeAutoRefresh();
     }, 5000);

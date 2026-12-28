@@ -31,7 +31,7 @@ export function evaluateRulesForStock(stock, watchlistRow, settings, toggles = {
 }
 
 /**
- * @param {{items: Array<{watchlistRow: object, stock: object|null}>, settings: object, toggles: object}} input
+ * @param {{items: Array<{watchlistRow: any, stock: any}>, settings: any, toggles: any}} input
  */
 export function evaluateWatchlistReport({ items, settings, toggles }) {
   const reportItems = [];

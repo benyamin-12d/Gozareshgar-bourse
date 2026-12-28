@@ -1,5 +1,28 @@
 import js from '@eslint/js';
 import globals from 'globals';
+import localPlugin from './tools/eslint-plugin-local.mjs';
+
+const ASYNC_FUNCTIONS = [
+  'refreshMarket',
+  'checkMarketStatusLight',
+  'ensureDailySession',
+  'ensureTradingDates',
+  'fetchMissingClosingStocks',
+  'startQueueBackfill',
+  'kickCatalogJob',
+  'kickWatchlistJob',
+  'kickSectorJob',
+  'kickVolumeJob',
+  'runCatalogJob',
+  'runWatchlistJob',
+  'runVolumeJob',
+  'saveStockForm',
+  'confirmDelete',
+  'handleSettingChange',
+  'toggleRule',
+  'runDiagnostics',
+  'loadLocalState',
+];
 
 const browserAndWorker = {
   ...globals.browser,
@@ -40,6 +63,9 @@ export default [
     ],
   },
   js.configs.recommended,
+  {
+    plugins: { local: localPlugin },
+  },
   {
     files: ['**/*.js', '**/*.mjs'],
     languageOptions: {
@@ -94,6 +120,12 @@ export default [
     rules: {
       'no-restricted-imports': ['error', noRestrictedForUi],
       'no-undef': 'error',
+    },
+  },
+  {
+    files: ['src/**/*.js'],
+    rules: {
+      'local/no-floating-promises': ['error', { names: ASYNC_FUNCTIONS }],
     },
   },
   {

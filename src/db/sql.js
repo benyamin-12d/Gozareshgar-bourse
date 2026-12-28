@@ -5,7 +5,7 @@ export const UPSERT_DAILY_VOLUME_CHUNK_SIZE = 400;
 export const DEFAULT_DAILY_VOLUME_KEEP_DAYS = 120;
 
 /**
- * @param {[string, number, number, number|null] | {insCode: string, date: number, volume: number, close?: number|null}} entry
+ * @param {any} entry
  * @returns {[string, number, number, number | null]}
  */
 export function dailyVolumeParams(entry) {

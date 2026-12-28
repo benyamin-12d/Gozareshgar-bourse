@@ -54,7 +54,9 @@ export function createQueueService(deps) {
 
   function updateQueueBackfillUi() {
     if (typeof document === 'undefined') return;
-    const elements = document.querySelectorAll('[data-queue-history]');
+    const elements = /** @type {NodeListOf<HTMLElement>} */ (
+      document.querySelectorAll('[data-queue-history]')
+    );
     for (const element of elements) {
       const code = element.dataset.queueHistory;
       const stock = (state.stocks || []).find((item) => String(item.insCode) === String(code));

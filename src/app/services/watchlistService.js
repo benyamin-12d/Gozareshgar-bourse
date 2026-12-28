@@ -121,7 +121,7 @@ export function createWatchlistService(deps) {
         state.jobs.watchlist = null;
         const pending = state.watchlistRecheckPending;
         state.watchlistRecheckPending = false;
-        if (pending && isOnline() && state.ready) kickWatchlistJob({ force: false });
+        if (pending && isOnline() && state.ready) void kickWatchlistJob({ force: false });
       });
     state.jobs.watchlist = job;
     return job;

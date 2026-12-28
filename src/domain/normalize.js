@@ -351,9 +351,19 @@ export function extractDailyVolumes(payload, date) {
  * (fallback وقتی فایل رسمی روزانه هنوز منتشر نشده). فقط برای همان تاریخ جلسه و
  * با محافظت در برابر دادهٔ ریست‌شده (حجم/ارزش/تعداد صفر در حالی که ثبت زندهٔ همان روز داده داشته).
  */
+/**
+ * @param {any} payload
+ * @param {{date: number, baseStock?: any, previousStock?: any, previousDate?: number|null, watchlistRow?: any}} options
+ */
 export function normalizeClosingInfoStock(
   payload,
-  { date, baseStock = null, previousStock = null, previousDate = null, watchlistRow = null } = {},
+  {
+    date,
+    baseStock = null,
+    previousStock = null,
+    previousDate = null,
+    watchlistRow = null,
+  } = /** @type {any} */ ({}),
 ) {
   const info = payload?.closingPriceInfo;
   if (!info || typeof info !== 'object') return null;

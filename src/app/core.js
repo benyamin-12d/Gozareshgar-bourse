@@ -3,7 +3,10 @@ import { collectSessionCloses } from '../domain/session.js';
 import { buildQueueWindowDates } from '../domain/queueHistory.js';
 import { normalizeSymbol } from '../domain/normalize.js';
 
-export function createCore({ state, isOnline: onlineOverride } = {}) {
+/**
+ * @param {{state: any, isOnline?: () => boolean}} options
+ */
+export function createCore({ state, isOnline: onlineOverride }) {
   const isOnline =
     typeof onlineOverride === 'function'
       ? onlineOverride

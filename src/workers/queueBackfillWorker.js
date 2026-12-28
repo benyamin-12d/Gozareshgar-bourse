@@ -22,7 +22,9 @@ self.onmessage = async (event) => {
     if (message.ok) {
       entry.resolve(message.payload);
     } else {
-      const error = new Error(message.error?.message || 'خطای دریافت داده');
+      const error = /** @type {Error & {code?: string|null}} */ (
+        new Error(message.error?.message || 'خطای دریافت داده')
+      );
       error.code = message.error?.code ?? null;
       entry.reject(error);
     }

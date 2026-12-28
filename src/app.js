@@ -2,6 +2,7 @@ import wasmUrl from 'wa-sqlite/dist/wa-sqlite-async.wasm?url';
 import { api } from './api.js';
 import { createAppServices } from './app/container.js';
 import { createInitialState } from './app/initialState.js';
+import { installErrorHandlers } from './app/errorReporting.js';
 import { createStore } from './app/store.js';
 import { DbClient } from './db/client.js';
 import { Repository } from './db/repository.js';
@@ -10,6 +11,7 @@ const store = createStore(createInitialState());
 const state = store.getState();
 const services = createAppServices({ store, api });
 const { core, session, market, view, actions } = services;
+installErrorHandlers({ state, showToast: view.showToast });
 
 const TEST_HOOKS_ENABLED = Boolean(import.meta.env.DEV || import.meta.env.VITE_E2E_HOOKS === '1');
 
@@ -57,7 +59,7 @@ export async function startApp(deps = {}) {
     view.startTimers();
 
     if (core.isOnline()) {
-      market.refreshMarket({ manual: false, reason: 'boot' });
+      void market.refreshMarket({ manual: false, reason: 'boot' });
     } else {
       view.renderHeader();
       if (state.view === 'daily' || state.view === 'radar') view.renderCurrentView();

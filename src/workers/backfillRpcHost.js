@@ -3,7 +3,10 @@
  * ورکر خودش fetch نمی‌کند؛ هر درخواست از طریق requestUrl (کلاینت api با صف/retry/cooldown)
  * روی رشتهٔ اصلی اجرا می‌شود. این ماژول هیچ دسترسی شبکه‌ای مستقیم ندارد.
  */
-export function createBackfillRpcHost({ requestUrl, isActive = () => true } = {}) {
+/**
+ * @param {{requestUrl: (url: string, options?: {timeoutMs?: number}) => Promise<any>, isActive?: () => boolean}} options
+ */
+export function createBackfillRpcHost({ requestUrl, isActive = () => true }) {
   if (typeof requestUrl !== 'function') {
     throw new TypeError('requestUrl is required');
   }

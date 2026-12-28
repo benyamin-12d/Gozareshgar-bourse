@@ -94,6 +94,7 @@ export function createInitialState() {
     timer: null,
     toastTimer: null,
     tabRole: 'leader',
+    lastInternalError: null,
     sw: { waiting: false, initialized: false, cacheVersion: null },
   };
 }

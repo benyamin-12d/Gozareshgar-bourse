@@ -140,7 +140,7 @@ export function createCatalogService(deps) {
         state.jobs.catalog = null;
         if (state.catalogForcePending) {
           state.catalogForcePending = false;
-          kickCatalogJob({ force: true });
+          void kickCatalogJob({ force: true });
         }
       });
     state.jobs.catalog = job;
@@ -267,7 +267,7 @@ export function createCatalogService(deps) {
       // کاتالوگ، فهرست سهام (متوقف‌ها) را تغییر می‌دهد؛ رادار باید یک‌بار از نو ساخته شود.
       state.radarBase = [];
       recomputeAll();
-      kickWatchlistJob({ force: false });
+      void kickWatchlistJob({ force: false });
       renderHeader();
       requestViewRender();
     }

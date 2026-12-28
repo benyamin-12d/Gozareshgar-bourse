@@ -1,3 +1,4 @@
+// @ts-nocheck — UI action handlers use DOM APIs; excluded from incremental typecheck until migrated (T4.1).
 import {
   RADAR_FILTERS,
   RADAR_SORT_MAP,
@@ -90,7 +91,7 @@ export function createActionsService(deps) {
     if (state.view !== 'conditions') requestViewRender();
     if (key === 'volume_avg_days') {
       const meta = state.volumeMeta;
-      if (meta && Number(meta.targetDays) < normalized && isOnline()) kickVolumeJob({ force: false });
+      if (meta && Number(meta.targetDays) < normalized && isOnline()) void kickVolumeJob({ force: false });
     }
     if (key === 'refresh_seconds') maybeAutoRefresh();
   }
@@ -322,7 +323,7 @@ export function createActionsService(deps) {
       renderCurrentView();
       showToast(draft.id ? 'سهم ویرایش شد.' : 'سهم به واچ‌لیست اضافه شد.', 'success');
       state.watchlistBackoffUntil = 0;
-      kickWatchlistJob({ force: false });
+      void kickWatchlistJob({ force: false });
     } catch (error) {
       const raw = error?.message || '';
       if (/unique/i.test(raw)) {
@@ -443,7 +444,7 @@ export function createActionsService(deps) {
     const needsChangeHistory = Boolean(filters.change_pct?.enabled || sort?.field === 'changePct');
     const builtDays = Number(state.volumeMeta?.builtDays) || 0;
     if (needsChangeHistory && changeDays > builtDays && isOnline()) {
-      kickVolumeJob({ force: false, minDays: changeDays });
+      void kickVolumeJob({ force: false, minDays: changeDays });
     }
     showToast('فیلتر و مرتب‌سازی اعمال شد.', 'success');
     return true;
@@ -462,7 +463,7 @@ export function createActionsService(deps) {
     state.radarDraft = null;
     state.ui.modal = { type: 'diagnostics' };
     renderOverlays();
-    runDiagnostics();
+    void runDiagnostics();
   }
 
   function handleAction(actionEl) {
@@ -472,14 +473,14 @@ export function createActionsService(deps) {
         if (state.marketLoading) {
           showToast('به‌روزرسانی بازار در حال انجام است…', 'info');
         } else {
-          refreshMarket({ manual: true, reason: 'click' });
+          void refreshMarket({ manual: true, reason: 'click' });
         }
         break;
       case 'open-diagnostics':
         openDiagnostics();
         break;
       case 'retry-diagnostics':
-        runDiagnostics();
+        void runDiagnostics();
         break;
       case 'close-modal':
       case 'close-sheet':
@@ -495,7 +496,7 @@ export function createActionsService(deps) {
         openDeleteConfirm(actionEl.dataset.id);
         break;
       case 'confirm-delete':
-        confirmDelete(actionEl.dataset.id);
+        void confirmDelete(actionEl.dataset.id);
         break;
       case 'add-from-radar':
         openStockForm({ mode: 'add', symbol: actionEl.dataset.symbol || '' });
@@ -510,7 +511,7 @@ export function createActionsService(deps) {
         clearRadarSearch();
         break;
       case 'start-queue-backfill':
-        startQueueBackfill(actionEl.dataset.insCode);
+        void startQueueBackfill(actionEl.dataset.insCode);
         break;
       case 'cancel-queue-backfill':
         cancelQueueBackfill();
@@ -549,7 +550,7 @@ export function createActionsService(deps) {
         if (state.view === 'radar') renderCurrentView();
         break;
       case 'toggle-rule':
-        toggleRule(actionEl);
+        void toggleRule(actionEl);
         break;
       case 'reload-app':
         window.location.reload();
@@ -582,7 +583,7 @@ export function createActionsService(deps) {
       if (!(form instanceof HTMLFormElement)) return;
       if (form.dataset.form === 'stock') {
         event.preventDefault();
-        saveStockForm(form);
+        void saveStockForm(form);
       } else if (form.dataset.form === 'radar-filter') {
         event.preventDefault();
         applyRadarFilterForm(form);
@@ -593,7 +594,7 @@ export function createActionsService(deps) {
       const target = event.target;
       if (!(target instanceof HTMLElement)) return;
       if (target.matches('[data-setting]')) {
-        handleSettingChange(target);
+        void handleSettingChange(target);
         return;
       }
       if (target.matches('[data-pe-toggle]')) {
@@ -641,7 +642,7 @@ export function createActionsService(deps) {
       if (!hasOpenOverlay()) renderHeader();
       requestViewRender();
       showToast('اتصال اینترنت برقرار شد.', 'success');
-      refreshMarket({ manual: false, reason: 'online' });
+      void refreshMarket({ manual: false, reason: 'online' });
     });
 
     window.addEventListener('offline', () => {
@@ -656,7 +657,7 @@ export function createActionsService(deps) {
         state.now = new Date();
         state.lastStatusCheckAt = 0;
         if (!hasOpenOverlay()) renderHeader();
-        checkMarketStatusLight();
+        void checkMarketStatusLight();
         maybeRetryOfficialDaily();
         maybeAutoRefresh();
       }

@@ -58,9 +58,9 @@ export function createMarketService(deps) {
         state.liveOpen = liveOpen;
         if (liveOpen && !wasLiveOpen) {
           ensureTradingDates({ force: true }).catch(() => {});
-          refreshMarket({ manual: false, reason: 'session-open' });
+          void refreshMarket({ manual: false, reason: 'session-open' });
         } else if (!liveOpen && wasLiveOpen) {
-          refreshMarket({ manual: false, reason: 'session-close' });
+          void refreshMarket({ manual: false, reason: 'session-close' });
         } else if (!hasOpenOverlay()) {
           renderHeader();
         }
@@ -245,12 +245,12 @@ export function createMarketService(deps) {
 
   function kickDerivedJobs({ force = false } = {}) {
     if (!state.ready || !isOnline()) return;
-    kickWatchlistJob({ force });
-    kickSectorJob({ force: false });
-    kickVolumeJob({ force: false });
+    void kickWatchlistJob({ force });
+    void kickSectorJob({ force: false });
+    void kickVolumeJob({ force: false });
     const catalogForce = Boolean(state.catalogForcePending);
     state.catalogForcePending = false;
-    kickCatalogJob({ force: catalogForce });
+    void kickCatalogJob({ force: catalogForce });
   }
   return { checkMarketStatusLight, refreshMarket, kickDerivedJobs };
 }

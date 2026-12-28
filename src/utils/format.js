@@ -114,6 +114,7 @@ export function formatRial(value, { compact = true } = {}) {
 export function formatJalaliDate(dateInput, { weekday = true } = {}) {
   const date = dateInput instanceof Date ? dateInput : new Date(dateInput);
   if (Number.isNaN(date.getTime())) return '—';
+  /** @type {Intl.DateTimeFormatOptions} */
   const options = {
     calendar: 'persian',
     day: 'numeric',
