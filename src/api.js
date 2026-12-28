@@ -1,0 +1,311 @@
+/**
+ * تنها ماژول دسترسی به شبکه.
+ * همهٔ URLهای TSETMC اینجا متمرکز هستند؛ برای تغییر میزبان یا واسط سازگار با CORS
+ * فقط مقدار API_CONFIG.BASE_URL را عوض کنید و دوباره build بگیرید.
+ */
+export const API_CONFIG = Object.freeze({
+  BASE_URL: 'https://cdn.tsetmc.com/api',
+  TIMEOUT_MS: 25000,
+  FAST_TIMEOUT_MS: 15000,
+  DIAGNOSTIC_TIMEOUT_MS: 12000,
+  MAX_CONCURRENT: 3,
+  MAX_RETRIES: 2,
+  RATE_LIMIT_COOLDOWN_MS: 15000,
+  RETRY_BASE_DELAY_MS: 700,
+});
+
+export class ApiError extends Error {
+  constructor(message, { code = 'unknown', status = null, url = null, cause = null } = {}) {
+    super(message);
+    this.name = 'ApiError';
+    this.code = code;
+    this.status = status;
+    this.url = url;
+    this.cause = cause;
+  }
+}
+
+const ENDPOINTS = {
+  time: () => '/StaticData/GetTime',
+  marketWatch: () =>
+    '/ClosingPrice/GetMarketWatch?market=0&industrialGroup=&showTraded=false&withBestLimits=true&hEven=0&RefID=0',
+  instrumentInfo: (insCode) => `/Instrument/GetInstrumentInfo/${encodeURIComponent(insCode)}`,
+  dailyMarketHistory: (date) => `/ClosingPrice/GetInstrmentsHistoryInDay/${encodeURIComponent(date)}`,
+  priceHistory: (insCode) => `/ClosingPrice/GetClosingPriceDailyList/${encodeURIComponent(insCode)}/0`,
+  priceHistoryTop: (insCode, top = 30) =>
+    `/ClosingPrice/GetClosingPriceDailyList/${encodeURIComponent(insCode)}/${encodeURIComponent(top)}`,
+  closingPriceInfo: (insCode) => `/ClosingPrice/GetClosingPriceInfo/${encodeURIComponent(insCode)}`,
+  instrumentStateTop: (top = 10000) => `/MarketData/GetInstrumentStateTop/${encodeURIComponent(top)}`,
+  clientTypeToday: (insCode) => `/ClientType/GetClientType/${encodeURIComponent(insCode)}/1/0`,
+  clientTypeHistory: (insCode) => `/ClientType/GetClientTypeHistory/${encodeURIComponent(insCode)}`,
+  indexLastAll: (flow) => `/Index/GetIndexB1LastAll/All/${encodeURIComponent(flow)}`,
+  marketOverview: (flow) => `/MarketData/GetMarketOverview/${encodeURIComponent(flow)}`,
+  indexHistory: (insCode) => `/Index/GetIndexB2History/${encodeURIComponent(insCode)}`,
+  bestLimits: (insCode) => `/BestLimits/${encodeURIComponent(insCode)}`,
+  bestLimitsHistory: (insCode, date) =>
+    `/BestLimits/${encodeURIComponent(insCode)}/${encodeURIComponent(date)}`,
+  staticThreshold: (insCode, date) =>
+    `/MarketData/GetStaticThreshold/${encodeURIComponent(insCode)}/${encodeURIComponent(date)}`,
+};
+
+export const TOTAL_MARKET_INDEX_INS_CODE = '32097828799138957';
+
+export function buildApiUrl(path) {
+  const base = String(API_CONFIG.BASE_URL).replace(/\/+$/, '');
+  const normalizedPath = path.startsWith('/') ? path : `/${path}`;
+  return `${base}${normalizedPath}`;
+}
+
+export function queueBackfillUrls(insCode, date) {
+  return {
+    history: buildApiUrl(ENDPOINTS.bestLimitsHistory(insCode, date)),
+    threshold: buildApiUrl(ENDPOINTS.staticThreshold(insCode, date)),
+  };
+}
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function messageForStatus(status) {
+  if (status === 401 || status === 403) {
+    return 'سرور بورس دسترسی از این شبکه را رد کرد. اتصال اینترنت، تحریم یا VPN را بررسی کنید.';
+  }
+  if (status === 404) return 'اطلاعات درخواستی در سرور بورس پیدا نشد.';
+  if (status === 429) return 'تعداد درخواست‌ها زیاد شد؛ برنامه چند لحظه صبر می‌کند و دوباره تلاش می‌کند.';
+  if (status >= 500) return 'سرور بورس موقتاً پاسخ نمی‌دهد؛ لطفاً کمی بعد دوباره تلاش کنید.';
+  return `پاسخ نامعتبر از سرور بورس دریافت شد (کد ${status}).`;
+}
+
+function errorFromStatus(status, url) {
+  if (status === 429) {
+    return new ApiError(messageForStatus(status), { code: 'rateLimit', status, url });
+  }
+  if (status === 401 || status === 403) {
+    return new ApiError(messageForStatus(status), { code: 'access', status, url });
+  }
+  if (status === 404) {
+    return new ApiError(messageForStatus(status), { code: 'notFound', status, url });
+  }
+  if (status >= 500) {
+    return new ApiError(messageForStatus(status), { code: 'server', status, url });
+  }
+  return new ApiError(messageForStatus(status), { code: 'http', status, url });
+}
+
+async function rawFetch(url, { timeoutMs = API_CONFIG.TIMEOUT_MS } = {}) {
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const response = await fetch(url, {
+      method: 'GET',
+      mode: 'cors',
+      credentials: 'omit',
+      cache: 'no-store',
+      headers: { Accept: 'application/json, text/plain, */*' },
+      signal: controller.signal,
+    });
+    return response;
+  } catch (error) {
+    if (error?.name === 'AbortError') {
+      throw new ApiError('زمان پاسخ سرور بورس به پایان رسید. اتصال اینترنت، تحریم یا VPN را بررسی کنید.', {
+        code: 'timeout',
+        url,
+        cause: error,
+      });
+    }
+    throw new ApiError('عدم دسترسی به سرور بورس. اتصال اینترنت، تحریم یا VPN را بررسی کنید.', {
+      code: 'network',
+      url,
+      cause: error,
+    });
+  } finally {
+    clearTimeout(timeoutId);
+  }
+}
+
+let activeRequests = 0;
+let cooldownUntil = 0;
+const queue = [];
+
+function pumpQueue() {
+  while (activeRequests < API_CONFIG.MAX_CONCURRENT && queue.length > 0) {
+    const job = queue.shift();
+    activeRequests += 1;
+    Promise.resolve()
+      .then(() => job.task())
+      .then(job.resolve, job.reject)
+      .finally(() => {
+        activeRequests -= 1;
+        pumpQueue();
+      });
+  }
+}
+
+function enqueue(task) {
+  return new Promise((resolve, reject) => {
+    queue.push({ task, resolve, reject });
+    pumpQueue();
+  });
+}
+
+function waitForCooldown() {
+  const wait = cooldownUntil - Date.now();
+  return wait > 0 ? sleep(wait) : Promise.resolve();
+}
+
+/**
+ * درخواست GET با محدودیت هم‌زمانی، timeout، retry با backoff و توقف موقت پس از 429.
+ * @param {string} path
+ * @param {{timeoutMs?: number, retries?: number}} options
+ */
+export async function apiGet(path, { timeoutMs = API_CONFIG.TIMEOUT_MS, retries = API_CONFIG.MAX_RETRIES } = {}) {
+  const url = /^https?:\/\//i.test(path) ? path : buildApiUrl(path);
+  return enqueue(async () => {
+    let attempt = 0;
+    for (;;) {
+      await waitForCooldown();
+      try {
+        const response = await rawFetch(url, { timeoutMs });
+        if (response.status === 429) {
+          cooldownUntil = Math.max(cooldownUntil, Date.now() + API_CONFIG.RATE_LIMIT_COOLDOWN_MS);
+          throw errorFromStatus(429, url);
+        }
+        if (!response.ok) {
+          throw errorFromStatus(response.status, url);
+        }
+        const text = await response.text();
+        try {
+          return JSON.parse(text);
+        } catch (error) {
+          throw new ApiError('پاسخ سرور بورس قابل خواندن نبود. لطفاً دوباره تلاش کنید.', {
+            code: 'invalidResponse',
+            url,
+            cause: error,
+          });
+        }
+      } catch (error) {
+        const apiError =
+          error instanceof ApiError
+            ? error
+            : new ApiError('خطای ناشناخته در ارتباط با سرور بورس رخ داد.', { url, cause: error });
+        const retryable = ['network', 'timeout', 'server'].includes(apiError.code);
+        if (retryable && attempt < retries) {
+          attempt += 1;
+          const delay = API_CONFIG.RETRY_BASE_DELAY_MS * 2 ** (attempt - 1) + Math.floor(Math.random() * 250);
+          await sleep(delay);
+          continue;
+        }
+        throw apiError;
+      }
+    }
+  });
+}
+
+function unwrap(payload, key) {
+  const value = payload?.[key];
+  return Array.isArray(value) ? value : [];
+}
+
+export const api = {
+  getTime: () => apiGet(ENDPOINTS.time(), { timeoutMs: API_CONFIG.FAST_TIMEOUT_MS, retries: 0 }),
+
+  getMarketWatch: () => apiGet(ENDPOINTS.marketWatch(), { timeoutMs: 35000 }),
+
+  getInstrumentInfo: (insCode, options = {}) => apiGet(ENDPOINTS.instrumentInfo(insCode), options),
+
+  getDailyMarketHistory: (date) =>
+    apiGet(ENDPOINTS.dailyMarketHistory(date), { timeoutMs: 35000 }),
+
+  getPriceHistory: (insCode) => apiGet(ENDPOINTS.priceHistory(insCode)),
+
+  getPriceHistoryTop: (insCode, top = 30) =>
+    apiGet(ENDPOINTS.priceHistoryTop(insCode, top), { timeoutMs: 15000, retries: 1 }),
+
+  getInstrumentStateTop: (top = 10000) =>
+    apiGet(ENDPOINTS.instrumentStateTop(top), { timeoutMs: 35000 }),
+
+  getClosingPriceInfo: (insCode) => apiGet(ENDPOINTS.closingPriceInfo(insCode)),
+
+  getClientTypeToday: (insCode) => apiGet(ENDPOINTS.clientTypeToday(insCode)),
+
+  getClientTypeHistory: (insCode) => apiGet(ENDPOINTS.clientTypeHistory(insCode)),
+
+  getIndexLastAll: (flow = 1) => apiGet(ENDPOINTS.indexLastAll(flow)),
+
+  getMarketOverview: (flow = 1) => apiGet(ENDPOINTS.marketOverview(flow)),
+
+  getIndexHistory: (insCode = TOTAL_MARKET_INDEX_INS_CODE) => apiGet(ENDPOINTS.indexHistory(insCode)),
+
+  getBestLimits: (insCode) => apiGet(ENDPOINTS.bestLimits(insCode)),
+};
+
+/**
+ * تست مستقیم CORS از مبدأ برنامه به GetTime. این تست از صف درخواست‌ها و retry استفاده نمی‌کند
+ * تا خطای واقعی مرورگر (از جمله CORS) را شفاف نشان دهد.
+ */
+export async function testDirectConnection() {
+  const url = buildApiUrl(ENDPOINTS.time());
+  const started = performance.now();
+  try {
+    const response = await rawFetch(url, { timeoutMs: API_CONFIG.DIAGNOSTIC_TIMEOUT_MS });
+    const latencyMs = Math.round(performance.now() - started);
+    const text = await response.text();
+    if (!response.ok) {
+      const apiError = errorFromStatus(response.status, url);
+      return {
+        ok: false,
+        stage: 'http',
+        status: response.status,
+        latencyMs,
+        url,
+        code: apiError.code,
+        message: apiError.message,
+        hint:
+          response.status === 403
+            ? 'CDN بورس درخواست‌های خارج از ایران یا VPN را رد می‌کند. اتصال اینترنت یا VPN را تغییر دهید.'
+            : 'پاسخ سرور را می‌توان خواند، اما کد وضعیت موفق نیست.',
+        sample: text.slice(0, 160),
+      };
+    }
+    return {
+      ok: true,
+      stage: 'done',
+      status: response.status,
+      latencyMs,
+      url,
+      message: 'اتصال مستقیم برقرار است و مرورگر پاسخ CDN بورس را می‌خواند (CORS مجاز است).',
+      responseText: text.trim().slice(0, 120),
+    };
+  } catch (error) {
+    const latencyMs = Math.round(performance.now() - started);
+    const apiError =
+      error instanceof ApiError
+        ? error
+        : new ApiError('خطای ناشناخته در تست اتصال.', { code: 'unknown', url, cause: error });
+    let hint = 'اتصال اینترنت، تحریم یا VPN را بررسی کنید.';
+    if (apiError.code === 'network' || apiError.code === 'timeout') {
+      hint =
+        'اگر اینترنت برقرار است، احتمالاً مرورگر پاسخ را به‌دلیل CORS یا مسدود بودن CDN نمی‌پذیرد. اتصال اینترنت، تحریم یا VPN را بررسی کنید.';
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        hint = 'دستگاه آفلاین است؛ برای دریافت داده ابتدا اینترنت را وصل کنید.';
+      }
+    }
+    return {
+      ok: false,
+      stage: 'fetch',
+      status: apiError.status,
+      latencyMs,
+      url,
+      code: apiError.code,
+      message: apiError.message,
+      hint,
+    };
+  }
+}
+
+export function toPersianErrorMessage(error) {
+  if (error instanceof ApiError) return error.message;
+  if (error?.message) return error.message;
+  return 'خطای ناشناخته رخ داد.';
+}
