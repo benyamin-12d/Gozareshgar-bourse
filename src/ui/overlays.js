@@ -163,7 +163,7 @@ function renderDiagnosticsModal(state) {
       <div class="modal-body">
         ${resultHtml}
         <div class="diag-info-grid">
-          <div><span>نشانی پایهٔ API</span><strong class="ltr num">${esc(API_CONFIG.BASE_URL)}</strong></div>
+          <div class="diag-api-url"><span>نشانی پایهٔ API</span><strong class="ltr num">${esc(API_CONFIG.BASE_URL)}</strong></div>
           <div><span>وضعیت شبکه</span><strong>${state.offline ? 'آفلاین' : 'آنلاین'}</strong></div>
           <div><span>ذخیره‌سازی محلی</span><strong>${esc(storageLabel(state.storage))}</strong></div>
           <div><span>وضعیت نصب PWA</span><strong>${state.standalone ? 'حالت مستقل (نصب‌شده)' : 'مرورگر'}</strong></div>
@@ -173,7 +173,7 @@ function renderDiagnosticsModal(state) {
             ? `<section class="diag-summary" aria-label="خلاصهٔ تشخیص">
                 <div class="diag-summary-head">
                   <h3>${icon('info', 16)} خلاصهٔ وضعیت برنامه</h3>
-                  <button type="button" class="btn btn-ghost diag-copy-btn" data-action="copy-diagnostics">${icon('check', 15)} کپی متن تشخیص</button>
+                  <button type="button" class="btn btn-ghost diag-copy-btn" data-action="copy-diagnostics">${icon('copy', 15)} کپی متن تشخیص</button>
                 </div>
                 <div class="diag-info-grid">
                   ${(diag.summary.rows || [])
@@ -326,6 +326,7 @@ function renderFilterFields(filter, value, state) {
     : '';
 
   return `<div class="filter-group ${enabled ? 'filter-enabled' : ''}" data-filter-group="${esc(filter.id)}">
+    <span class="filter-state-tag" aria-hidden="true">فعال</span>
     <label class="filter-toggle" for="${base}-enabled">
       <input type="checkbox" id="${base}-enabled" ${enabled ? 'checked' : ''} />
       <span class="check-box" aria-hidden="true">${icon('check', 14)}</span>

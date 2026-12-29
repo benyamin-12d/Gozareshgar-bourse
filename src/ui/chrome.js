@@ -101,6 +101,16 @@ export function renderBottomNav(state) {
   }).join('');
 }
 
+export function renderFooter() {
+  return `<footer class="app-footer" id="app-footer">
+    <div class="credit-block">
+      <p class="credit-line">ساخته شده با <span class="credit-heart" role="img" aria-label="قلب قرمز">❤</span> توسط</p>
+      <p class="credit-names">بنیامین دلاوری و مصطفی حشمت</p>
+      <a class="credit-link" href="https://t.me/Abnous_oss" target="_blank" rel="noopener noreferrer">کانال تلگرام آبنوس</a>
+    </div>
+  </footer>`;
+}
+
 function progressBanner(title, detail, percent = null) {
   const width = percent === null ? null : Math.max(0, Math.min(100, percent));
   return `<div class="job-banner" role="status">

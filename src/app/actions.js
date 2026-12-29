@@ -710,6 +710,15 @@ export function createActionsService(deps) {
       case 'add-from-radar':
         openStockForm({ mode: 'add', symbol: actionEl.dataset.symbol || '' });
         break;
+      case 'edit-from-radar': {
+        const normalized = normalizeSymbol(actionEl.dataset.symbol || '');
+        const existing = state.watchlist.find(
+          (item) => normalizeSymbol(item.symbol).toLowerCase() === normalized.toLowerCase(),
+        );
+        if (existing) openStockForm({ mode: 'edit', id: existing.id });
+        else openStockForm({ mode: 'add', symbol: normalized });
+        break;
+      }
       case 'pick-symbol':
         pickSymbol(actionEl);
         break;

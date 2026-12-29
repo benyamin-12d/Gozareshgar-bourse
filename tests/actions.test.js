@@ -480,6 +480,54 @@ describe('stock drafts and suggestions', () => {
     expect(symbolInput.focusCount).toBeGreaterThan(0);
   });
 
+  it('opens prefilled edit from radar for watched symbols and add for unwatched symbols', async () => {
+    const h = await makeHarness();
+    const { actions } = h.services;
+    const watched = makeStock({ symbol: 'FOLD', insCode: '1001', name: 'فولاد' });
+    const unwatched = makeStock({ symbol: 'KGL', insCode: '2002', name: 'کگل' });
+    seedStocks(h, [watched, unwatched]);
+    const saved = await h.repo.saveWatchlistItem({
+      symbol: 'FOLD',
+      ins_code: '1001',
+      name: 'فولاد',
+      buy_price: 5800,
+      sale_price: 6350,
+      note: 'یادداشت آزمایشی',
+      pe_cond_dir: 'expensive',
+      pe_cond_pct: 10,
+    });
+    h.store.setState({ watchlist: await h.repo.getWatchlist() });
+    h.env.register('stock-symbol', { tagName: 'input' });
+
+    actions.handleAction(actionEl(h, { action: 'edit-from-radar', symbol: 'FOLD' }));
+    expect(h.state.ui.modal).toMatchObject({
+      type: 'stockForm',
+      mode: 'edit',
+      draft: {
+        id: saved.id,
+        symbol: 'FOLD',
+        name: 'فولاد',
+        ins_code: '1001',
+        buy_price: 5800,
+        sale_price: 6350,
+        note: 'یادداشت آزمایشی',
+        pe_cond_dir: 'expensive',
+        pe_cond_pct: 10,
+        pe_enabled: true,
+      },
+    });
+    expect(toastHtml(h)).not.toContain('از قبل');
+
+    actions.handleAction(actionEl(h, { action: 'close-modal' }));
+    actions.handleAction(actionEl(h, { action: 'edit-from-radar', symbol: 'KGL' }));
+    expect(h.state.ui.modal).toMatchObject({
+      type: 'stockForm',
+      mode: 'add',
+      draft: expect.objectContaining({ id: null, symbol: 'KGL', name: 'کگل', ins_code: '2002' }),
+    });
+    expect(toastHtml(h)).not.toContain('از قبل');
+  });
+
   it('updates radar search UI and handles pick/clear flows', async () => {
     const h = await makeHarness();
     const { actions } = h.services;

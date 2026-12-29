@@ -36,6 +36,7 @@ export function createFocusManager({ documentRef = globalThis.document } = {}) {
     const candidates = [
       'app-header',
       'view-root',
+      'app-footer',
       'bottom-nav',
       'update-banner',
       'tab-gate',

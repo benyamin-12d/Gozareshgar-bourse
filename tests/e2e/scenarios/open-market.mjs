@@ -169,7 +169,7 @@ export default {
         sourcePill: document.querySelector('.source-pill')?.innerText || '',
       };
     });
-    assert(daily.cards === 1 && daily.tiles === 7, 'daily summary/card count mismatch');
+    assert(daily.cards === 1 && daily.tiles === 4, 'daily summary/card count mismatch');
     assert(daily.counts.nearSale >= 1 && daily.counts.nearBuy >= 1, 'near target alerts missing');
     assert(
       daily.alerts.some((alert) => alert.id === 'near_sale_below' && alert.symbol === 'فولاد'),

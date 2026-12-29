@@ -22,7 +22,7 @@ function settingControl(param, value) {
 }
 
 function renderSettingsSection(state) {
-  return `<section class="panel">
+  return `<section class="panel" id="conditions-thresholds">
     <div class="panel-head">
       <div>
         <h2>آستانه‌ها</h2>
@@ -45,7 +45,7 @@ function renderSettingsSection(state) {
 }
 
 function renderRulesSection(state) {
-  return `<section class="panel">
+  return `<section class="panel" id="conditions-rules">
     <div class="panel-head">
       <div>
         <h2>قواعد گزارش</h2>
@@ -85,6 +85,10 @@ export function renderConditionsView(state) {
         <p>آستانه‌ها و قواعد هشدار را تنظیم کنید؛ نیازی به کدنویسی یا ویرایش فایل نیست.</p>
       </div>
     </div>
+    <nav class="conditions-jump" aria-label="پرش سریع به بخش‌های شرایط گزارش">
+      <a href="#conditions-thresholds">${icon('conditions', 16)}<span>آستانه‌ها</span></a>
+      <a href="#conditions-rules">${icon('checkCircle', 16)}<span>قواعد گزارش</span></a>
+    </nav>
     ${renderSettingsSection(state)}
     ${renderRulesSection(state)}
     <section class="panel diagnostic-card">

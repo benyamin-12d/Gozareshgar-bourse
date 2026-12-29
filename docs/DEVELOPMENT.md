@@ -80,7 +80,7 @@ npm run preview    # سرو ساخت تولیدی روی http://localhost:4173
 - این مسیر یک انحراف عمدی از مسیر اصلی spec (`tests/fixtures/`) است؛ fixtureها را جابه‌جا نکنید و در مستندات به همین مسیر (`tests/e2e/fixtures/`) ارجاع دهید.
 - سناریوها در `tests/e2e/scenarios/*.mjs` با خروجی `default { name, run(ctx), state? }`. runner همهٔ درخواست‌های TSETMC را با `tests/e2e/fixtureServer.js` پاسخ می‌دهد و درخواست‌های ناشناخته را abort می‌کند. ساعت مرورگر روی `2026-12-23T06:30Z` (یا `now` سناریو) ثابت می‌شود.
 - برای سناریوی جدید از `_helpers.mjs` یا helperهای `ctx` استفاده کنید و هیچ درخواست واقعی شبکه نفرستید.
-- سناریوهای موجود: open-market, closed-session, closing-fallback, stale-session, halted-catalog, queue-backfill, rate-limit-recovery, offline, multi-tab, backup-restore, keyboard, accessibility.
+- سناریوهای موجود: open-market, closed-session, closing-fallback, stale-session, halted-catalog, queue-backfill, rate-limit-recovery, offline, multi-tab, backup-restore, keyboard, accessibility, ui-refinement.
 - `tests/e2e/scenarios/accessibility.mjs` با `axe-core` صفر تخلف serious/critical و حداقل هدف لمسی ۴۴px را بررسی می‌کند؛ تغییرات UI را با آن بسنجید.
 
 ## ۹. تزریق وابستگی و تست سرویس‌ها

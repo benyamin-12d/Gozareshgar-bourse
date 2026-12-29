@@ -46,13 +46,15 @@ function buyDistanceMarkup(target, basis) {
   return `<span class="distance-chip positive">${formatPercent(Math.abs(distance), { signed: false, digits: 2 })} پایین‌تر از هدف</span>`;
 }
 
-function summaryTile(label, value, sub, iconName, tone = '') {
+function summaryTile(label, content, iconName, tone = '', extra = '') {
   return `<div class="summary-tile ${tone}">
-    <span class="summary-icon">${icon(iconName, 18)}</span>
-    <div class="summary-content">
-      <span class="summary-value">${value}</span>
+    <div class="summary-head">
+      <span class="summary-icon">${icon(iconName, 18)}</span>
       <span class="summary-label">${label}</span>
-      ${sub ? `<span class="summary-sub">${sub}</span>` : ''}
+    </div>
+    <div class="summary-content">
+      ${content}
+      ${extra ? `<span class="summary-sub">${extra}</span>` : ''}
     </div>
   </div>`;
 }
@@ -68,16 +70,17 @@ function splitSummaryValue(items) {
 
 function renderSummary(report) {
   const c = report.counts;
+  const warningTone = c.alerts > 0 ? 'tone-alert' : c.warnings > 0 ? 'tone-warning' : '';
   return `<section class="summary-grid" aria-label="خلاصه وضعیت واچ‌لیست">
-    ${summaryTile('سهم در واچ‌لیست', formatNumber(c.total), c.unavailable ? `${formatNumber(c.unavailable)} نماد بدون داده` : '', 'manage')}
     ${summaryTile(
-      'مثبت / منفی',
+      'سهم‌ها',
       splitSummaryValue([
         ['مثبت', c.positive, 'positive'],
         ['منفی', c.negative, 'negative'],
       ]),
-      'بر اساس درصد تغییر',
-      'trendUp',
+      'manage',
+      '',
+      c.unavailable ? `${formatNumber(c.unavailable)} نماد بدون داده` : '',
     )}
     ${summaryTile(
       'صف خرید / صف فروش',
@@ -85,13 +88,25 @@ function renderSummary(report) {
         ['خرید', c.buyQueues, 'positive'],
         ['فروش', c.sellQueues, 'negative'],
       ]),
-      '',
       'target',
     )}
-    ${summaryTile('هشدارها', formatNumber(c.warnings), 'قواعد هشدار فعال', 'alert', c.warnings > 0 ? 'tone-warning' : '')}
-    ${summaryTile('اخطارها', formatNumber(c.alerts), 'جهش حجم یا صف', 'alert', c.alerts > 0 ? 'tone-alert' : '')}
-    ${summaryTile('نزدیک به هدف فروش', formatNumber(c.nearSale), 'در محدودهٔ آستانه', 'trendUp')}
-    ${summaryTile('نزدیک به هدف خرید', formatNumber(c.nearBuy), 'در محدودهٔ آستانه', 'trendDown')}
+    ${summaryTile(
+      'هشدارها / اخطارها',
+      splitSummaryValue([
+        ['هشدار', c.warnings, c.warnings > 0 ? 'warning' : ''],
+        ['اخطار', c.alerts, c.alerts > 0 ? 'alert' : ''],
+      ]),
+      'alert',
+      warningTone,
+    )}
+    ${summaryTile(
+      'نزدیک به هدف فروش / خرید',
+      splitSummaryValue([
+        ['فروش', c.nearSale],
+        ['خرید', c.nearBuy],
+      ]),
+      'trendUp',
+    )}
   </section>`;
 }
 
@@ -476,9 +491,14 @@ export function renderDailyView(state) {
           : ''
       }
 
-      <div class="queue-history-help" role="note">
-        ${icon('info', 16)}
-        <span><strong>تاریخچهٔ صف چیست؟</strong> وقتی صف خرید یا فروش فعال باشد، حجم صف امروز با میانگین سقف حجم صف در <strong>روزهای صف‌دار هم‌جهت</strong> طی ${formatNumber(state.settings.queue_history_days)} روز معاملاتی اخیر مقایسه می‌شود (مثلاً اگر در ۳۰ روز اخیر ۲۵ روز صف خرید بوده، میانگین همان ۲۵ روز). برنامه تا وقتی در ساعات بازار باز است، سقف حجم صف هر روز را خودکار ذخیره می‌کند؛ برای روزهای گذشته دکمهٔ <strong>«ساخت/تکمیل تاریخچهٔ صف»</strong> در کارت هر سهم، فقط روزهای غایب را از دفتر سفارش تاریخی می‌گیرد و در همین دستگاه ذخیره می‌کند تا دفعهٔ بعد دوباره دانلود نشود.</span>
-      </div>
+      <details class="queue-history-help">
+        <summary>
+          <span class="queue-history-summary-title">${icon('info', 16)}<span>تاریخچهٔ صف چیست؟</span></span>
+          <span class="queue-history-chevron" aria-hidden="true">${icon('chevronDown', 16)}</span>
+        </summary>
+        <div class="queue-history-body">
+          <p>وقتی صف خرید یا فروش فعال باشد، حجم صف امروز با میانگین سقف حجم صف در <strong>روزهای صف‌دار هم‌جهت</strong> طی ${formatNumber(state.settings.queue_history_days)} روز معاملاتی اخیر مقایسه می‌شود (مثلاً اگر در ۳۰ روز اخیر ۲۵ روز صف خرید بوده، میانگین همان ۲۵ روز). برنامه تا وقتی در ساعات بازار باز است، سقف حجم صف هر روز را خودکار ذخیره می‌کند؛ برای روزهای گذشته دکمهٔ <strong>«ساخت/تکمیل تاریخچهٔ صف»</strong> در کارت هر سهم، فقط روزهای غایب را از دفتر سفارش تاریخی می‌گیرد و در همین دستگاه ذخیره می‌کند تا دفعهٔ بعد دوباره دانلود نشود.</p>
+        </div>
+      </details>
     </div>`;
 }

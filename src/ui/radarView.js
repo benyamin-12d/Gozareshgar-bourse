@@ -98,7 +98,7 @@ function renderRadarCard(stock, state, watchlistSymbols, changeInfo = null, sect
     </div>
     <div class="radar-foot">
       <span class="radar-value">ارزش معاملات: <strong>${formatRial(stock.value)}</strong></span>
-      <button type="button" class="btn btn-sm btn-outline" data-action="add-from-radar" data-symbol="${esc(stock.symbol)}">${icon('plus', 16)} افزودن به واچ‌لیست</button>
+      <button type="button" class="btn btn-sm btn-outline" data-action="${inWatchlist ? 'edit-from-radar' : 'add-from-radar'}" data-symbol="${esc(stock.symbol)}">${inWatchlist ? `${icon('edit', 16)} ویرایش در واچ‌لیست` : `${icon('plus', 16)} افزودن به واچ‌لیست`}</button>
     </div>
   </article>`;
 }

@@ -1,4 +1,10 @@
-import { NAV_ITEMS, renderBottomNav, renderHeader as headerTemplate, renderJobStatus } from '../ui/chrome.js';
+import {
+  NAV_ITEMS,
+  renderBottomNav,
+  renderFooter,
+  renderHeader as headerTemplate,
+  renderJobStatus,
+} from '../ui/chrome.js';
 import { renderDailyView } from '../ui/dailyView.js';
 import { renderRadarView } from '../ui/radarView.js';
 import { renderManageView } from '../ui/manageView.js';
@@ -53,6 +59,7 @@ export function createViewService(deps) {
     app.innerHTML = `
     <header class="app-header" id="app-header"></header>
     <main class="app-main" id="view-root" tabindex="-1"></main>
+    ${renderFooter()}
     <nav class="bottom-nav" id="bottom-nav" aria-label="ناوبری اصلی"></nav>
     <div id="modal-root"></div>
     <div id="sheet-root"></div>

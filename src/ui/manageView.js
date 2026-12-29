@@ -25,11 +25,11 @@ export function renderManageView(state) {
             ${rows
               .map(
                 (row) => `<tr>
-              <td class="col-symbol"><strong>${esc(row.symbol)}</strong></td>
-              <td class="col-price">${row.buy_price > 0 ? `<span class="num">${formatPrice(row.buy_price)}</span>` : '<span class="muted">—</span>'}</td>
-              <td class="col-price">${row.sale_price > 0 ? `<span class="num">${formatPrice(row.sale_price)}</span>` : '<span class="muted">—</span>'}</td>
-              <td class="col-note">${row.note ? esc(row.note) : '<span class="muted">—</span>'}</td>
-              <td class="col-actions">
+              <td class="col-symbol" data-label="نماد"><strong>${esc(row.symbol)}</strong></td>
+              <td class="col-price" data-label="قیمت هدف خرید">${row.buy_price > 0 ? `<span class="num">${formatPrice(row.buy_price)}</span>` : '<span class="muted">—</span>'}</td>
+              <td class="col-price" data-label="قیمت هدف فروش">${row.sale_price > 0 ? `<span class="num">${formatPrice(row.sale_price)}</span>` : '<span class="muted">—</span>'}</td>
+              <td class="col-note" data-label="توضیحات">${row.note ? esc(row.note) : '<span class="muted">—</span>'}</td>
+              <td class="col-actions" data-label="عملیات">
                 <div class="row-actions">
                   <button type="button" class="icon-btn small" data-action="edit-stock" data-id="${row.id}" aria-label="ویرایش ${esc(row.symbol)}" title="ویرایش">${icon('edit', 17)}</button>
                   <button type="button" class="icon-btn small danger" data-action="delete-stock" data-id="${row.id}" aria-label="حذف ${esc(row.symbol)}" title="حذف">${icon('trash', 17)}</button>
